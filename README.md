@@ -1,0 +1,26 @@
+# E3CNC
+
+A single-file, browser-based CAM tool for turning SVG/DXF plate designs into Marlin-compatible
+G-code for a stock Ender 3 converted to a CNC router/engraver (Dremel-based rotary tool spindle).
+
+## Usage
+Open `e3-cnc.html` directly in a browser (Chrome/Edge recommended for the native Save-As dialog;
+works in Firefox/Safari with a fallback download). No build step, no install — everything runs
+client-side in the page.
+
+## Features
+- SVG and DXF import (LWPOLYLINE, legacy POLYLINE/VERTEX with bulge arcs, LINE, CIRCLE, ARC, ELLIPSE)
+- Bit-radius compensated toolpaths (outline / pocket / on-line) via polygon offsetting
+- Drag-to-position design on a to-scale bed matching your machine's bed size
+- Configurable machine home offset (persisted in-browser) for machines whose G28 home
+  doesn't land on the bed's usable corner
+- Material presets (wood, plastics, MDF, thin aluminum) with matching Dremel 3000 dial guidance
+- Adjustable cut depth independent of material thickness (for shallow pockets/engraving)
+- Automatic holding tabs on through-cuts, visualized on the preview
+- Standalone framing/bounds-check file export (laser-cutter style)
+- Two Z-referencing modes: manual touch-off, or a spoilboard-calibrated endstop workflow
+
+## Safety
+This is a hobbyist tool for a converted 3D printer, not a commercial CNC controller. Always dry-run
+new jobs, verify toolpaths before cutting, and never home Z with the bit over material when using
+the spoilboard-calibrated Z mode — home before placing stock, or home over open spoilboard.
