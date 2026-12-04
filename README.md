@@ -3,6 +3,13 @@
 A single-file, browser-based CAM tool for turning SVG/DXF plate designs into Marlin-compatible
 G-code for a stock Ender 3 converted to a CNC router/engraver (Dremel-based rotary tool spindle).
 
+## CAD
+Viewable model: https://a360.co/4gewT91
+
+## Firmware
+`firmware.bin` is the Marlin build currently flashed to the machine (heat-reading
+checks disabled, since there's no hotend/bed to report temperatures).
+
 ## Usage
 Open `e3-cnc.html` directly in a browser (Chrome/Edge recommended for the native Save-As dialog;
 works in Firefox/Safari with a fallback download). No build step, no install — everything runs
