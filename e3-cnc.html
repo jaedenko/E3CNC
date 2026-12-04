@@ -447,6 +447,8 @@
             <div class="field"><label>Tabs per shape</label><input type="number" id="pTabCount" value="4" step="1" min="2"></div>
           </div>
           <label class="checkline"><input type="checkbox" id="pAlignPass" checked>Also air-trace bbox inside main file (M0 pause)</label>
+          <label class="checkline"><input type="checkbox" id="pCornerSlow" checked>Slow down in tight corners</label>
+          <div class="helptext">Cutting an inside corner briefly engages much more of the bit than a straight cut does, which is the usual cause of a stall/burn that keeps happening at the same spot on repeat jobs. This automatically lowers feed rate through sharp turns (full feed on straight runs and gentle curves) — leave it on unless you have a specific reason not to.</div>
         </div>
       </div>
 
@@ -8244,7 +8246,7 @@
   SETTINGS_FIELDS.forEach(id=>document.getElementById(id).addEventListener('change', saveMachineSettings));
   /* Named presets of the job settings (localStorage). */
   const PRESET_KEY = 'e3cnc_presets_v1';
-  const PRESET_FIELDS = ['pMaterial','pThickness','pCutDepth','pBit','pZRef','pDepthPerPass','pOvercut','pFeed','pPlunge','pSafeZ','pWarmup','pTabs','pTabWidth','pTabCount','pAlignPass'];
+  const PRESET_FIELDS = ['pMaterial','pThickness','pCutDepth','pBit','pZRef','pDepthPerPass','pOvercut','pFeed','pPlunge','pSafeZ','pWarmup','pTabs','pTabWidth','pTabCount','pAlignPass','pCornerSlow'];
   const presetSel = document.getElementById('presetSel');
   const readPresets = ()=>{ try{ return JSON.parse(localStorage.getItem(PRESET_KEY))||{}; }catch(e){ return {}; } };
   const writePresets = o=>{ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){ alert('Browser storage is blocked — presets can\'t be saved here.'); } };
@@ -9287,6 +9289,7 @@
     const tabCount = parseInt(document.getElementById('pTabCount').value);
     const alignPass = document.getElementById('pAlignPass').checked;
     const matSel = MATERIALS.find(m=>m.id===document.getElementById('pMaterial').value);
+    const cornerSlow = document.getElementById('pCornerSlow').checked;
 
     const totalDepth = cutDepthInput + overcut;
     let passDepths = []; let d = depthPerPass;
@@ -9304,6 +9307,7 @@
     lines.push('; Total cut depth (incl. overcut): '+fmt(totalDepth)+' mm over '+passDepths.length+' pass(es)');
     lines.push('; ===================================================');
     lines.push('; Toolpath style: gentle ramped laps (no straight plunges) -- build 3');
+    lines.push('; Corner slowdown: '+(cornerSlow?'ON (feed reduced on sharp turns)':'OFF'));
     lines.push('G21 ; units = mm');
     lines.push('G90 ; absolute positioning');
     lines.push(...zRefHeader(safeZ, thickness));
@@ -9344,6 +9348,8 @@
       const zones = useTabs ? buildTabZones(totalLen, tabWidth, tabCount) : [];
       const tabLeft = Math.max(0.3, Math.min(1.5, thickness*0.3, thickness*0.6));
       const tabZ = -(thickness - tabLeft);
+      const cScale = cornerSlow ? cornerFeedScale(toolpath, closedLoop) : null;
+      const cScaleRev = cScale ? cScale.slice().reverse() : null;
 
       // Gentle cutting: no straight plunges. Each depth pass is a lap that descends gradually along the path
       // (helical for loops, zig-zag for open paths), then one flat lap at full depth. Tabs are a floor that ramps
@@ -9370,16 +9376,19 @@
       const laps = passDepths.map((dd,i)=>({from: i? -passDepths[i-1] : 0, to:-dd}));
       laps.push({from:-lastD, to:-lastD});                 // flat cleanup lap
       laps.forEach((lap,lapIdx)=>{
-        const path = (!closedLoop && lapIdx%2) ? toolpath.slice().reverse() : toolpath;
+        const reversedPath = !closedLoop && lapIdx%2;
+        const path = reversedPath ? toolpath.slice().reverse() : toolpath;
+        const scaleArr = cScale ? (reversedPath ? cScaleRev : cScale) : null;
         const cp = closedLoop ? cum : cumulativeLengths(path);
         for(let i=1;i<path.length;i++){
           const s0=cp[i-1], s1=cp[i], p0=path[i-1], p1=path[i];
+          const segFeed = scaleArr ? feed*Math.min(scaleArr[i-1], scaleArr[i]) : feed;
           const pts = zones.length ? breaks(s0,s1) : [s1];
           pts.forEach(sPos=>{
             const t = s1>s0 ? (sPos-s0)/(s1-s0) : 1;
             let z = lap.from + (lap.to-lap.from)*(sPos/totalLen);
             if(zones.length) z = Math.max(z, floorAt(sPos));
-            lines.push('G1 X'+fmt(p0.x+t*(p1.x-p0.x))+' Y'+fmt(p0.y+t*(p1.y-p0.y))+' Z'+fmt(z)+' F'+fmt(feed));
+            lines.push('G1 X'+fmt(p0.x+t*(p1.x-p0.x))+' Y'+fmt(p0.y+t*(p1.y-p0.y))+' Z'+fmt(z)+' F'+fmt(segFeed));
           });
         }
       });
@@ -9400,6 +9409,30 @@
 
     window._lastGcode = gcode;
     window._lastKind = 'main';
+  }
+
+  // Per-vertex feed multiplier: 1 on straight runs/gentle curves, down to MIN_SCALE on a sharp
+  // (near-reversal) corner, where the bit briefly engages far more material than a straight cut.
+  function cornerFeedScale(pts, closed){
+    const n = pts.length;
+    const scale = new Array(n).fill(1);
+    if(n<3) return scale;
+    const SOFT=25, HARD=100, MIN_SCALE=0.35;
+    const turnDeg = (a,b,c)=>{
+      const v1x=b.x-a.x, v1y=b.y-a.y, v2x=c.x-b.x, v2y=c.y-b.y;
+      const l1=Math.hypot(v1x,v1y), l2=Math.hypot(v2x,v2y);
+      if(l1<1e-9||l2<1e-9) return 0;
+      const dot=(v1x*v2x+v1y*v2y)/(l1*l2);
+      return Math.acos(Math.max(-1,Math.min(1,dot)))*180/Math.PI;
+    };
+    for(let i=0;i<n;i++){
+      let a,b,c;
+      if(closed){ a=pts[(i-1+n)%n]; b=pts[i]; c=pts[(i+1)%n]; }
+      else { if(i===0||i===n-1) continue; a=pts[i-1]; b=pts[i]; c=pts[i+1]; }
+      const deg = turnDeg(a,b,c);
+      scale[i] = deg<=SOFT ? 1 : deg>=HARD ? MIN_SCALE : 1-(deg-SOFT)/(HARD-SOFT)*(1-MIN_SCALE);
+    }
+    return scale;
   }
 
   function boundingBoxOf(shapesArr){
