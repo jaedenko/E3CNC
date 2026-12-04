@@ -305,6 +305,16 @@
     <div class="stack">
 
       <div class="panel">
+        <div class="step-label"><span class="step-title">Presets</span></div>
+        <div style="display:flex;gap:8px;">
+          <select id="presetSel" style="flex:1;"><option value="">— saved presets —</option></select>
+          <button class="go-btn secondary" id="presetSave" style="flex:0 0 auto;width:auto;margin:0;">Save</button>
+          <button class="go-btn secondary" id="presetDel" style="flex:0 0 auto;width:auto;margin:0;">Delete</button>
+        </div>
+        <div class="helptext">Saves material, depth, feeds, tabs &amp; safety options. Bed size / home offset are already remembered separately.</div>
+      </div>
+
+      <div class="panel">
         <div class="step-label"><span class="num">1</span><span class="step-title">Load Design</span></div>
         <div class="stack" style="gap:12px;">
           <div class="drop" id="dropZone">
@@ -350,6 +360,8 @@
       <div class="panel">
         <div class="step-label"><span class="num">3</span><span class="step-title">Select Cutouts</span></div>
         <div id="shapeList"><div class="empty-note">Load a file to see its shapes here.</div></div>
+        <div class="helptext">Click a shape's outline in the preview (or ✕ in the list) to pick it, then press Delete to remove it from the design — e.g. holes you don't want. Re-load the file to get everything back.</div>
+        <button class="go-btn secondary" id="delPicked" style="margin-top:8px;">Delete picked shapes</button>
         <div class="cut-type-key">
           <div><i style="background:var(--accent)"></i><b>Outline</b> — bit stays outside the line. The part comes out exactly the size you drew. Use for a piece's outer edge.</div>
           <div><i style="background:var(--pocket)"></i><b>Pocket / hole</b> — bit stays inside the line. The opening comes out exactly the size you drew. Use for holes, slots, cutouts.</div>
@@ -8188,6 +8200,7 @@
     designSize:{w:0,h:0},
     offset:{x:10,y:10},      // design placement on bed, mm (bottom-left of design bbox)
     hoveredId:null,
+    picked:new Set(),       // ids clicked on the preview, for deleting
     dragging:false,
     dragStart:null
   };
@@ -8229,6 +8242,41 @@
   }
   loadMachineSettings();
   SETTINGS_FIELDS.forEach(id=>document.getElementById(id).addEventListener('change', saveMachineSettings));
+  /* Named presets of the job settings (localStorage). */
+  const PRESET_KEY = 'e3cnc_presets_v1';
+  const PRESET_FIELDS = ['pMaterial','pThickness','pCutDepth','pBit','pZRef','pDepthPerPass','pOvercut','pFeed','pPlunge','pSafeZ','pWarmup','pTabs','pTabWidth','pTabCount','pAlignPass'];
+  const presetSel = document.getElementById('presetSel');
+  const readPresets = ()=>{ try{ return JSON.parse(localStorage.getItem(PRESET_KEY))||{}; }catch(e){ return {}; } };
+  const writePresets = o=>{ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){ alert('Browser storage is blocked — presets can\'t be saved here.'); } };
+  function fillPresetList(sel){
+    presetSel.length = 1;
+    Object.keys(readPresets()).sort().forEach(n=>presetSel.add(new Option(n,n)));
+    presetSel.value = sel||'';
+  }
+  document.getElementById('presetSave').addEventListener('click', ()=>{
+    const name = (prompt('Preset name:', presetSel.value)||'').trim();
+    if(!name) return;
+    const data = {};
+    PRESET_FIELDS.forEach(id=>{ const el=document.getElementById(id); data[id] = el.type==='checkbox' ? el.checked : el.value; });
+    const all = readPresets(); all[name] = data; writePresets(all); fillPresetList(name);
+  });
+  document.getElementById('presetDel').addEventListener('click', ()=>{
+    const n = presetSel.value; if(!n || !confirm('Delete preset "'+n+'"?')) return;
+    const all = readPresets(); delete all[n]; writePresets(all); fillPresetList();
+  });
+  presetSel.addEventListener('change', ()=>{
+    const data = readPresets()[presetSel.value]; if(!data) return;
+    const fire = id=>{ const el=document.getElementById(id); el.dispatchEvent(new Event(el.type==='checkbox'?'change':'input',{bubbles:true})); };
+    // material first: its change handler loads that material's defaults, which the saved values then override
+    const m = document.getElementById('pMaterial'); m.value = data.pMaterial; m.dispatchEvent(new Event('change',{bubbles:true}));
+    PRESET_FIELDS.filter(id=>id!=='pMaterial' && id in data).forEach(id=>{
+      const el=document.getElementById(id);
+      if(el.type==='checkbox') el.checked = data[id]; else el.value = data[id];
+      fire(id);
+    });
+  });
+  fillPresetList();
+
   function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
   /* ---------------------------------------------------------
@@ -8271,7 +8319,7 @@
   }
 
   function resetAll(){
-    state.rawText=null; state.shapes=[]; state.shapesLocal=[]; state.bboxRaw=null;
+    state.rawText=null; state.picked.clear(); state.shapes=[]; state.shapesLocal=[]; state.bboxRaw=null;
     fileChipHost.innerHTML=''; fileInput.value='';
     document.getElementById('calibField').style.display='none';
     document.getElementById('shapeList').innerHTML = '<div class="empty-note">Load a file to see its shapes here.</div>';
@@ -8325,7 +8373,7 @@
       return;
     }
 
-    state.shapes = shapes;
+    state.shapes = chainOpen(shapes);
     state.bboxRaw = computeBBox(shapes);
 
     const calField = document.getElementById('calibField');
@@ -8443,7 +8491,7 @@
       return;
     }
 
-    state.shapes = shapes;
+    state.shapes = chainOpen(shapes);
     state.bboxRaw = computeBBox(shapes);
 
     const calField = document.getElementById('calibField');
@@ -8642,6 +8690,34 @@
     return out;
   }
 
+  // Join open pieces (e.g. DXF LINE+ARC outlines) whose endpoints touch into one path; closes it if it loops.
+  function chainOpen(shapes){
+    const bb = computeBBox(shapes), tol = 1e-4*Math.max(bb.w, bb.h, 1e-9);
+    const near = (a,b)=>Math.hypot(a.x-b.x, a.y-b.y) <= tol;
+    const out = shapes.filter(s=>s.closed);
+    const rest = shapes.filter(s=>!s.closed).map(s=>({...s, pointsRaw:s.pointsRaw.slice()}));
+    const extend = (c)=>{
+      for(let hit=true; hit; ){
+        hit=false;
+        for(let i=0;i<rest.length;i++){
+          const p=rest[i].pointsRaw, e=c.pointsRaw[c.pointsRaw.length-1];
+          if(near(e,p[0])) c.pointsRaw.push(...p.slice(1));
+          else if(near(e,p[p.length-1])) c.pointsRaw.push(...p.slice(0,-1).reverse());
+          else continue;
+          rest.splice(i,1); hit=true; break;
+        }
+      }
+    };
+    while(rest.length){
+      const c = rest.pop();
+      extend(c); c.pointsRaw.reverse(); extend(c);   // grow from both ends
+      const P=c.pointsRaw;
+      if(P.length>3 && near(P[0], P[P.length-1])){ P.pop(); c.closed=true; c.type='path'; }
+      out.push(c);
+    }
+    return out;
+  }
+
   function computeBBox(shapes){
     let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
     shapes.forEach(s=>s.pointsRaw.forEach(p=>{
@@ -8733,6 +8809,7 @@
           <div class="nm" style="color:${color}">Shape ${i+1} · ${s.type}${s.closed?'':' (open)'}</div>
           <div class="sub">${dims}</div>
         </div>
+        <button class="del" title="Delete this shape from the design" style="background:none;border:0;color:var(--text-faint);cursor:pointer;font-size:16px;">✕</button>
         <select ${s.closed?'':'disabled'}>
           <option value="outline" ${s.cutType==='outline'?'selected':''}>Outline (outside)</option>
           <option value="pocket" ${s.cutType==='pocket'?'selected':''}>Pocket / hole (inside)</option>
@@ -8745,6 +8822,8 @@
       const sel = row.querySelector('select');
       if(!s.closed) sel.value='online';
       sel.addEventListener('change', e=>{ s.cutType = e.target.value; renderShapeList(); renderCanvas(); updateDRO(); validateReady(); });
+      row.querySelector('.del').addEventListener('click', ()=>deleteShapes(new Set([s.id])));
+      if(state.picked.has(s.id)) row.style.borderColor = '#ff5c5c';
       row.addEventListener('mouseenter', ()=>{ state.hoveredId=s.id; renderCanvas(); });
       row.addEventListener('mouseleave', ()=>{ state.hoveredId=null; renderCanvas(); });
       host.appendChild(row);
@@ -8894,14 +8973,15 @@
 
     // design shapes, translated by offset
     state.shapesLocal.forEach(s=>{
-      const color = !s.selected ? COLORS.excluded : (COLORS[s.cutType]||COLORS.excluded);
+      const picked = state.picked.has(s.id);
+      const color = picked ? '#ff5c5c' : !s.selected ? COLORS.excluded : (COLORS[s.cutType]||COLORS.excluded);
       ctx.beginPath();
       s.points.forEach((p,i)=>{
         const bp = {x:p.x+state.offset.x, y:p.y+state.offset.y};
         const cp = bedToCanvas(bp, t, rect);
         if(i===0) ctx.moveTo(cp.x,cp.y); else ctx.lineTo(cp.x,cp.y);
       });
-      const highlighted = state.hoveredId===s.id;
+      const highlighted = picked || state.hoveredId===s.id;
       ctx.strokeStyle = color;
       ctx.lineWidth = highlighted?3:1.6;
       ctx.setLineDash(s.selected? [] : [4,3]);
@@ -8944,6 +9024,7 @@
     const rect = canvasHost.getBoundingClientRect();
     const t = bedTransform(rect);
     const bedPt = canvasToBed(e.clientX-rect.left, e.clientY-rect.top, t, rect);
+    state.downXY = { x:e.clientX, y:e.clientY };
     state.dragging = true;
     state.dragStart = { mx:bedPt.x-state.offset.x, my:bedPt.y-state.offset.y };
     canvasHost.classList.add('dragging');
@@ -8961,9 +9042,43 @@
     if(dragRAF) cancelAnimationFrame(dragRAF);
     dragRAF = requestAnimationFrame(renderCanvas);
   });
+  // Click (no real movement) on a shape's outline toggles it as picked; click on empty space clears picks.
+  function pickAt(clientX, clientY){
+    const rect = canvasHost.getBoundingClientRect(), t = bedTransform(rect);
+    let best=null, bestD=8;   // px
+    state.shapesLocal.forEach(s=>{
+      const pts = s.points.map(p=>bedToCanvas({x:p.x+state.offset.x, y:p.y+state.offset.y}, t, rect));
+      const n = s.closed ? pts.length : pts.length-1;
+      for(let i=0;i<n;i++){
+        const a=pts[i], b=pts[(i+1)%pts.length], x=clientX-rect.left, y=clientY-rect.top;
+        const dx=b.x-a.x, dy=b.y-a.y, L=dx*dx+dy*dy;
+        const u = L ? Math.max(0, Math.min(1, ((x-a.x)*dx+(y-a.y)*dy)/L)) : 0;
+        const d = Math.hypot(x-(a.x+u*dx), y-(a.y+u*dy));
+        if(d<bestD){ bestD=d; best=s; }
+      }
+    });
+    if(!best) state.picked.clear();
+    else if(!state.picked.delete(best.id)) state.picked.add(best.id);
+    renderShapeList(); renderCanvas();
+  }
+  document.getElementById('delPicked').addEventListener('click', ()=>deleteShapes(new Set(state.picked)));
+  function deleteShapes(ids){
+    if(!ids.size) return;
+    // bboxRaw is left alone so the remaining shapes don't shift when an edge shape is removed
+    state.shapes = state.shapes.filter(s=>!ids.has(s.id));
+    state.shapesLocal = state.shapesLocal.filter(s=>!ids.has(s.id));
+    state.picked.clear();
+    renderShapeList(); renderCanvas(); updateDRO(); validateReady();
+  }
+  document.addEventListener('keydown', e=>{
+    if((e.key==='Delete'||e.key==='Backspace') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
+      e.preventDefault(); deleteShapes(new Set(state.picked));
+    }
+  });
   function endDrag(e){
     if(dragRAF){ cancelAnimationFrame(dragRAF); dragRAF=null; }
     if(state.dragging){
+      if(e.type==='pointerup' && Math.hypot(e.clientX-state.downXY.x, e.clientY-state.downXY.y)<4) pickAt(e.clientX, e.clientY);
       state.dragging=false; canvasHost.classList.remove('dragging');
       try{ canvasHost.releasePointerCapture(e.pointerId); }catch(err){}
       validateReady();
@@ -9234,14 +9349,15 @@
         const isFinal = passIdx===passDepths.length-1;
         const z = -depth;
         lines.push('G1 Z'+fmt(z)+' F'+fmt(plunge));
-        for(let i=1;i<toolpath.length;i++){
+        const path = (!closedLoop && passIdx%2) ? toolpath.slice().reverse() : toolpath; // open path: zig-zag, else deeper passes cut nothing
+        for(let i=1;i<path.length;i++){
           let useZ = z;
           if(isFinal && useTabs){
             const s0=cum[i-1], s1=cum[i]; const mid=(s0+s1)/2;
             if(inTabZone(mid, zones, totalLen)) useZ = tabZ;
           }
-          if(isFinal && useTabs) lines.push('G1 X'+fmt(toolpath[i].x)+' Y'+fmt(toolpath[i].y)+' Z'+fmt(useZ)+' F'+fmt(feed));
-          else lines.push('G1 X'+fmt(toolpath[i].x)+' Y'+fmt(toolpath[i].y)+' F'+fmt(feed));
+          if(isFinal && useTabs) lines.push('G1 X'+fmt(path[i].x)+' Y'+fmt(path[i].y)+' Z'+fmt(useZ)+' F'+fmt(feed));
+          else lines.push('G1 X'+fmt(path[i].x)+' Y'+fmt(path[i].y)+' F'+fmt(feed));
         }
       });
       lines.push('G0 Z'+fmt(safeZ));

@@ -18,6 +18,9 @@ client-side in the page.
 - Adjustable cut depth independent of material thickness (for shallow pockets/engraving)
 - Automatic holding tabs on through-cuts, visualized on the preview
 - Standalone framing/bounds-check file export (laser-cutter style)
+- Open DXF entities (separate LINEs/ARCs) are chained into closed loops, so an outline drawn that way cuts as an outline
+- Click shapes in the preview (or ✕ in the list) and press Delete to remove them from the design
+- Named presets for material/depth/feed/tab settings (saved in-browser)
 - Two Z-referencing modes: manual touch-off, or a spoilboard-calibrated endstop workflow
 
 ## Safety
