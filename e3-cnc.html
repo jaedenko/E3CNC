@@ -220,6 +220,7 @@
   }
   #previewCanvas{-webkit-user-drag:none;}
   #canvasHost.dragging{cursor:grabbing;}
+  #canvasHost.panning{cursor:all-scroll;}
   #previewCanvas{width:100%;height:100%;display:block;}
   .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-dim);}
   .legend span{display:flex;align-items:center;gap:6px;}
@@ -360,7 +361,7 @@
       <div class="panel">
         <div class="step-label"><span class="num">3</span><span class="step-title">Select Cutouts</span></div>
         <div id="shapeList"><div class="empty-note">Load a file to see its shapes here.</div></div>
-        <div class="helptext">Click a shape's outline in the preview (or ✕ in the list) to pick it, then press Delete to remove it from the design — e.g. holes you don't want. Re-load the file to get everything back.</div>
+        <div class="helptext">Click a shape's outline in the preview (or ✕ in the list) to pick it, then press Delete to remove it from the design — e.g. holes you don't want. Ctrl+Z undoes (Ctrl+Y or Ctrl+Shift+Z redoes) deletes, cut-type changes and moving the design on the bed.</div>
         <button class="go-btn secondary" id="delPicked" style="margin-top:8px;">Delete picked shapes</button>
         <div class="cut-type-key">
           <div><i style="background:var(--accent)"></i><b>Outline</b> — bit stays outside the line. The part comes out exactly the size you drew. Use for a piece's outer edge.</div>
@@ -379,9 +380,11 @@
           <span>X</span><input type="number" id="posX" step="0.5">
           <span>Y</span><input type="number" id="posY" step="0.5">
           <button id="centerBtn">Center</button>
+          <button id="resetViewBtn" type="button">Reset View</button>
         </div>
       </div>
       <div id="canvasHost"><canvas id="previewCanvas"></canvas></div>
+      <div class="helptext">Scroll to zoom in/out on the cursor. Right-click (or middle-click) and drag to pan the view — left-drag still moves the design on the bed.</div>
       <div class="legend">
         <span><i style="background:var(--accent)"></i>Outline (outside edge)</span>
         <span><i style="background:var(--pocket)"></i>Pocket / hole (inside edge)</span>
@@ -8204,7 +8207,10 @@
     hoveredId:null,
     picked:new Set(),       // ids clicked on the preview, for deleting
     dragging:false,
-    dragStart:null
+    dragStart:null,
+    view:{zoom:1, panX:0, panY:0},  // view.zoom/pan only affect the on-screen preview, never machine coords
+    panning:false,
+    panStart:null
   };
 
   const COLORS = {
@@ -8599,6 +8605,48 @@
     return pts;
   }
 
+  function dxfGetAllCodes(codes, target){
+    const vals=[]; codes.forEach(([c,v])=>{ if(c===target) vals.push(parseFloat(v)); }); return vals;
+  }
+
+  // Evaluate a DXF SPLINE (non-uniform rational/plain B-spline) by sampling with De Boor's algorithm.
+  // Fusion 360 and other CAD tools commonly export filleted/offset sketch curves as SPLINE entities,
+  // which this parser previously dropped silently -- the most common cause of "missing curve" imports.
+  function dxfSplinePoints(codes){
+    const ctrl = dxfGetAllPairsOfCodes(codes,10,20);
+    if(ctrl.length<2) return null;
+    const degree = parseInt(dxfGetCode(codes,71,0)||'3',10);
+    const p = Math.max(1, Math.min(degree, ctrl.length-1));
+    const n = ctrl.length-1;
+    let U = dxfGetAllCodes(codes,40);
+    if(U.length !== n+p+2){
+      // No usable knot vector supplied -- synthesize a clamped uniform one.
+      U=[]; const m=n+p+1;
+      for(let i=0;i<=m;i++) U.push(i<=p ? 0 : i>=m-p ? n-p+1 : i-p);
+    }
+    const wVals = dxfGetAllCodes(codes,41);
+    const w = wVals.length===ctrl.length ? wVals : ctrl.map(()=>1);
+    function deBoor(u){
+      let k=p;
+      while(k<n && u>=U[k+1]) k++;
+      let d=[];
+      for(let i=0;i<=p;i++){ const idx=k-p+i; d.push({x:ctrl[idx].x*w[idx], y:ctrl[idx].y*w[idx], w:w[idx]}); }
+      for(let r=1;r<=p;r++){
+        for(let i=p;i>=r;i--){
+          const idx=k-p+i;
+          const denom=U[idx+p-r+1]-U[idx];
+          const a = denom!==0 ? (u-U[idx])/denom : 0;
+          d[i] = { x:(1-a)*d[i-1].x+a*d[i].x, y:(1-a)*d[i-1].y+a*d[i].y, w:(1-a)*d[i-1].w+a*d[i].w };
+        }
+      }
+      return { x:d[p].x/d[p].w, y:d[p].y/d[p].w };
+    }
+    const u0=U[p], u1=U[n+1], nSamp=Math.max(32,(n+1)*16);
+    const pts=[];
+    for(let i=0;i<=nSamp;i++) pts.push(deBoor(Math.min(u0+(u1-u0)*i/nSamp, u1-1e-9)));
+    return pts;
+  }
+
   function bulgeArc(p1,p2,bulge,segments){
     segments = segments||16;
     const theta = 4*Math.atan(bulge);
@@ -8668,6 +8716,11 @@
         pts.push({ x: cx + ex*Math.cos(rot) - ey*Math.sin(rot), y: cy + ex*Math.sin(rot) + ey*Math.cos(rot) });
       }
       closed = Math.abs((ep-sp) - 2*Math.PI) < 1e-6;
+    } else if(type==='SPLINE'){
+      const flags = parseInt(dxfGetCode(codes,70,0)||'0',10);
+      pts = dxfSplinePoints(codes);
+      if(!pts) return null;
+      closed = !!(flags & 1);
     } else {
       return null;
     }
@@ -8819,11 +8872,11 @@
         </select>
       `;
       row.querySelector('input[type=checkbox]').addEventListener('change', e=>{
-        s.selected = e.target.checked; renderShapeList(); renderCanvas(); updateDRO(); validateReady();
+        pushHistory(); s.selected = e.target.checked; renderShapeList(); renderCanvas(); updateDRO(); validateReady();
       });
       const sel = row.querySelector('select');
       if(!s.closed) sel.value='online';
-      sel.addEventListener('change', e=>{ s.cutType = e.target.value; renderShapeList(); renderCanvas(); updateDRO(); validateReady(); });
+      sel.addEventListener('change', e=>{ pushHistory(); s.cutType = e.target.value; renderShapeList(); renderCanvas(); updateDRO(); validateReady(); });
       row.querySelector('.del').addEventListener('click', ()=>deleteShapes(new Set([s.id])));
       if(state.picked.has(s.id)) row.style.borderColor = '#ff5c5c';
       row.addEventListener('mouseenter', ()=>{ state.hoveredId=s.id; renderCanvas(); });
@@ -8903,9 +8956,11 @@
     const pad0 = 24;
     const scale0 = Math.min((rect.width-pad0*2)/bedW, (rect.height-pad0*2)/bedH);
     const pad = Math.max(pad0, Math.max(Math.abs(hx),Math.abs(hy))*scale0 + 30);
-    const scale = Math.min((rect.width-pad*2)/bedW, (rect.height-pad*2)/bedH);
-    const offX = (rect.width - bedW*scale)/2;
-    const offY = (rect.height - bedH*scale)/2;
+    const fitScale = Math.min((rect.width-pad*2)/bedW, (rect.height-pad*2)/bedH);
+    const zoom = state.view.zoom;
+    const scale = fitScale*zoom;
+    const offX = (rect.width - bedW*scale)/2 + state.view.panX;
+    const offY = (rect.height - bedH*scale)/2 + state.view.panY;
     return {bedW,bedH,scale,offX,offY};
   }
   // bed mm (origin bottom-left) -> canvas px (origin top-left)
@@ -9019,10 +9074,37 @@
   canvasHost.style.touchAction = 'none';
   canvasHost.addEventListener('dragstart', e=>e.preventDefault());
 
+  canvasHost.addEventListener('contextmenu', e=>e.preventDefault());
+  canvasHost.addEventListener('wheel', e=>{
+    e.preventDefault();
+    const rect = canvasHost.getBoundingClientRect();
+    const cx = e.clientX-rect.left, cy = e.clientY-rect.top;
+    const t0 = bedTransform(rect);
+    const bedPt = canvasToBed(cx, cy, t0, rect);
+    const factor = Math.exp(-e.deltaY*0.0015);
+    state.view.zoom = Math.max(0.5, Math.min(20, state.view.zoom*factor));
+    const t1 = bedTransform(rect);
+    const after = bedToCanvas(bedPt, t1, rect);
+    state.view.panX += cx-after.x;
+    state.view.panY += cy-after.y;
+    renderCanvas();
+  }, {passive:false});
+  function resetView(){ state.view.zoom=1; state.view.panX=0; state.view.panY=0; renderCanvas(); }
+  const resetViewBtn = document.getElementById('resetViewBtn');
+  if(resetViewBtn) resetViewBtn.addEventListener('click', resetView);
+
+  let historyPushedThisGesture = false;
   canvasHost.addEventListener('pointerdown', e=>{
     e.preventDefault();
-    if(!state.shapesLocal.length) return;
     canvasHost.setPointerCapture(e.pointerId);
+    if(e.button===1 || e.button===2){ // middle/right drag = pan the view (zoom/scroll only, never moves the design)
+      state.panning = true;
+      state.panStart = { x:e.clientX-state.view.panX, y:e.clientY-state.view.panY };
+      canvasHost.classList.add('panning');
+      return;
+    }
+    if(!state.shapesLocal.length) return;
+    historyPushedThisGesture = false;
     const rect = canvasHost.getBoundingClientRect();
     const t = bedTransform(rect);
     const bedPt = canvasToBed(e.clientX-rect.left, e.clientY-rect.top, t, rect);
@@ -9033,8 +9115,17 @@
   });
   let dragRAF = null;
   canvasHost.addEventListener('pointermove', e=>{
+    if(state.panning){
+      e.preventDefault();
+      state.view.panX = e.clientX-state.panStart.x;
+      state.view.panY = e.clientY-state.panStart.y;
+      if(dragRAF) cancelAnimationFrame(dragRAF);
+      dragRAF = requestAnimationFrame(renderCanvas);
+      return;
+    }
     if(!state.dragging) return;
     e.preventDefault();
+    if(!historyPushedThisGesture){ pushHistory(); historyPushedThisGesture=true; }
     const rect = canvasHost.getBoundingClientRect();
     const t = bedTransform(rect);
     const bedPt = canvasToBed(e.clientX-rect.left, e.clientY-rect.top, t, rect);
@@ -9063,9 +9154,44 @@
     else if(!state.picked.delete(best.id)) state.picked.add(best.id);
     renderShapeList(); renderCanvas();
   }
+  // Undo/redo: snapshots the design-editing state (shape list, cut types, selection, placement) —
+  // not the whole app (loading a new file is its own action, not something you'd want to "undo" back past).
+  const history = { stack:[], redo:[], MAX:50 };
+  function snapshotState(){
+    return {
+      shapes: JSON.parse(JSON.stringify(state.shapes)),
+      shapesLocal: JSON.parse(JSON.stringify(state.shapesLocal)),
+      offset: {...state.offset}
+    };
+  }
+  function pushHistory(){
+    if(!state.shapesLocal.length) return;
+    history.stack.push(snapshotState());
+    if(history.stack.length>history.MAX) history.stack.shift();
+    history.redo.length = 0;
+  }
+  function restoreSnapshot(snap){
+    state.shapes = JSON.parse(JSON.stringify(snap.shapes));
+    state.shapesLocal = JSON.parse(JSON.stringify(snap.shapesLocal));
+    state.offset = {...snap.offset};
+    state.picked.clear();
+    syncPosFields(); renderShapeList(); renderCanvas(); updateDRO(); validateReady();
+  }
+  function undo(){
+    if(!history.stack.length) return;
+    history.redo.push(snapshotState());
+    restoreSnapshot(history.stack.pop());
+  }
+  function redo(){
+    if(!history.redo.length) return;
+    history.stack.push(snapshotState());
+    restoreSnapshot(history.redo.pop());
+  }
+
   document.getElementById('delPicked').addEventListener('click', ()=>deleteShapes(new Set(state.picked)));
   function deleteShapes(ids){
     if(!ids.size) return;
+    pushHistory();
     // bboxRaw is left alone so the remaining shapes don't shift when an edge shape is removed
     state.shapes = state.shapes.filter(s=>!ids.has(s.id));
     state.shapesLocal = state.shapesLocal.filter(s=>!ids.has(s.id));
@@ -9073,12 +9199,26 @@
     renderShapeList(); renderCanvas(); updateDRO(); validateReady();
   }
   document.addEventListener('keydown', e=>{
-    if((e.key==='Delete'||e.key==='Backspace') && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){
+    const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if((e.key==='Delete'||e.key==='Backspace') && !inField){
       e.preventDefault(); deleteShapes(new Set(state.picked));
+      return;
+    }
+    if((e.ctrlKey||e.metaKey) && !inField && e.key.toLowerCase()==='z'){
+      e.preventDefault(); e.shiftKey ? redo() : undo();
+      return;
+    }
+    if((e.ctrlKey||e.metaKey) && !inField && e.key.toLowerCase()==='y'){
+      e.preventDefault(); redo();
     }
   });
   function endDrag(e){
     if(dragRAF){ cancelAnimationFrame(dragRAF); dragRAF=null; }
+    if(state.panning){
+      state.panning=false; canvasHost.classList.remove('panning');
+      try{ canvasHost.releasePointerCapture(e.pointerId); }catch(err){}
+      return;
+    }
     if(state.dragging){
       if(e.type==='pointerup' && Math.hypot(e.clientX-state.downXY.x, e.clientY-state.downXY.y)<4) pickAt(e.clientX, e.clientY);
       state.dragging=false; canvasHost.classList.remove('dragging');
