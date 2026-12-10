@@ -186,6 +186,9 @@
     padding:7px 8px;
   }
   .shape-row:hover{border-color:var(--text-faint);}
+  .shape-opts{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .shape-opts label{font-family:var(--font-mono);font-size:10.5px;color:var(--text-dim);display:flex;align-items:center;gap:4px;}
+  .shape-opts input.sdepth{width:58px;background:var(--input-bg);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:10.5px;border-radius:3px;padding:3px 4px;}
   .shape-meta{display:flex;flex-direction:column;gap:1px;min-width:0;}
   .shape-meta .nm{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .shape-meta .sub{font-family:var(--font-mono);font-size:10px;color:var(--text-faint);}
@@ -8868,12 +8871,15 @@
           <div class="sub">${dims}</div>
         </div>
         <button class="del" title="Delete this shape from the design" style="background:none;border:0;color:var(--text-faint);cursor:pointer;font-size:16px;">✕</button>
+        <div class="shape-opts">
         <select ${s.closed?'':'disabled'}>
           <option value="outline" ${s.cutType==='outline'?'selected':''}>Outline (outside)</option>
           <option value="pocket" ${s.cutType==='pocket'?'selected':''}>Pocket / hole (inside)</option>
           <option value="clear" ${s.cutType==='clear'?'selected':''}>Pocket - clear out (recess)</option>
           <option value="online" ${s.cutType==='online'?'selected':''}>On line</option>
         </select>
+        <label title="Cut this shape to its own depth. Leave blank to use the global Cut depth.">depth <input class="sdepth" type="number" step="0.1" min="0.05" value="${s.depth>0?s.depth:''}" placeholder="${document.getElementById('pCutDepth').value}"> mm</label>
+        </div>
       `;
       row.querySelector('input[type=checkbox]').addEventListener('change', e=>{
         pushHistory(); s.selected = e.target.checked; renderShapeList(); renderCanvas(); updateDRO(); validateReady();
@@ -8881,6 +8887,10 @@
       const sel = row.querySelector('select');
       if(!s.closed) sel.value='online';
       sel.addEventListener('change', e=>{ pushHistory(); s.cutType = e.target.value; renderShapeList(); renderCanvas(); updateDRO(); validateReady(); });
+      row.querySelector('.sdepth').addEventListener('change', e=>{
+        pushHistory(); const v=parseFloat(e.target.value); s.depth = v>0 ? v : null;
+        renderCanvas(); updateDRO(); validateReady();
+      });
       row.querySelector('.del').addEventListener('click', ()=>deleteShapes(new Set([s.id])));
       if(state.picked.has(s.id)) row.style.borderColor = '#ff5c5c';
       row.addEventListener('mouseenter', ()=>{ state.hoveredId=s.id; renderCanvas(); });
@@ -8918,7 +8928,7 @@
   function drawTabMarkers(ctx, s, t, rect){
     if(!document.getElementById('pTabs').checked) return;
     if(!s.closed || !s.selected) return;
-    const cutDepth = parseFloat(document.getElementById('pCutDepth').value) || parseFloat(document.getElementById('pThickness').value) || 0;
+    const cutDepth = (s.depth>0 ? s.depth : parseFloat(document.getElementById('pCutDepth').value)) || parseFloat(document.getElementById('pThickness').value) || 0;
     const thickness = parseFloat(document.getElementById('pThickness').value) || 0;
     if(cutDepth < thickness - 1e-6) return; // partial-depth pocket — no tabs needed
     const tabWidth = parseFloat(document.getElementById('pTabWidth').value)||3;
@@ -9281,9 +9291,11 @@
 
   // Cut depth defaults to full thickness; once the user edits it directly, stop auto-following.
   let cutDepthCustomized = false;
-  document.getElementById('pCutDepth').addEventListener('input', ()=>{ cutDepthCustomized = true; renderCanvas(); });
+  function syncDepthPlaceholders(){ const v=document.getElementById('pCutDepth').value; document.querySelectorAll('.sdepth').forEach(i=>i.placeholder=v); }
+  document.getElementById('pCutDepth').addEventListener('input', ()=>{ cutDepthCustomized = true; syncDepthPlaceholders(); renderCanvas(); });
   document.getElementById('pThickness').addEventListener('input', e=>{
     if(!cutDepthCustomized) document.getElementById('pCutDepth').value = e.target.value;
+    syncDepthPlaceholders();
     renderCanvas();
   });
 
@@ -9314,6 +9326,8 @@
 
     const bedW = parseFloat(document.getElementById('pBedW').value)||220;
     const bedH = parseFloat(document.getElementById('pBedH').value)||220;
+    const thicknessV = parseFloat(document.getElementById('pThickness').value)||0;
+    sel.forEach(s=>{ if(s.depth>thicknessV+1e-6) msgs.push('A shape has a depth ('+s.depth+' mm) greater than the material thickness ('+thicknessV+' mm) — it will only be cut to the thickness.'); });
     const outOfBounds = state.shapesLocal.length && (state.offset.x<0 || state.offset.y<0 ||
       (state.offset.x+state.designSize.w)>bedW || (state.offset.y+state.designSize.h)>bedH);
     if(outOfBounds) msgs.push('Design extends outside the bed area — drag it fully inside before generating G-code.');
@@ -9454,11 +9468,12 @@
       mrrWarnings.push('Depth per pass reduced from '+depthPerPass+' to '+capped+' mm: '+depthPerPass+' mm x '+feed+' mm/min in a '+bit+' mm slot removes too much material for this machine. Lower the feed rate to allow deeper passes.');
       depthPerPass = capped;
     }
-    const overcut = isThroughCut ? parseFloat(document.getElementById('pOvercut').value) : 0;
+    const overcutVal = parseFloat(document.getElementById('pOvercut').value)||0;
+    const overcut = isThroughCut ? overcutVal : 0;
     const plunge = parseFloat(document.getElementById('pPlunge').value);
     const safeZ = parseFloat(document.getElementById('pSafeZ').value);
     const warmup = parseFloat(document.getElementById('pWarmup').value)||0;
-    const tabsOn = document.getElementById('pTabs').checked && isThroughCut;
+    const tabsWanted = document.getElementById('pTabs').checked;
     const tabWidth = parseFloat(document.getElementById('pTabWidth').value);
     const tabCount = parseInt(document.getElementById('pTabCount').value);
     const alignPass = document.getElementById('pAlignPass').checked;
@@ -9523,6 +9538,13 @@
         return;
       }
 
+      // per-shape depth: the shape's own depth if set, else the global Cut depth (never deeper than the stock)
+      const sDepth = Math.min(s.depth>0 ? s.depth : cutDepthInput, thickness);
+      const sThrough = sDepth >= thickness - 1e-6;
+      const sTotal = sDepth + (sThrough ? overcutVal : 0);
+      const sPass = []; for(let dd=depthPerPass; dd < sTotal - 1e-6; dd+=depthPerPass) sPass.push(dd); sPass.push(sTotal);
+      const tabsOn = tabsWanted && sThrough;
+      if(s.depth>0) lines.push('; Custom depth for this shape: '+fmt(sDepth)+' mm ('+(sThrough?'through':'not through')+'), '+sPass.length+' pass(es)');
       if(paths.length>1) lines.push('; Pocket clear-out: '+paths.length+' concentric passes, stepover '+fmt(bit*stepoverPct/100)+' mm');
       paths.forEach((toolpath, ringIdx)=>{
       if(paths.length>1) lines.push('; -- ring '+(ringIdx+1)+' of '+paths.length+' --');
@@ -9540,7 +9562,7 @@
       // (helical for loops, zig-zag for open paths), then one flat lap at full depth. Tabs are a floor that ramps
       // in/out at ~27 degrees and applies on EVERY lap, so earlier passes can't cut through the tab either.
       const slope = 0.5;                                   // tab ramp: 0.5mm rise per mm of path
-      const reach = zones.length ? Math.max(0, (totalDepth + tabZ)/slope) : 0;   // how far from a tab the floor still matters
+      const reach = zones.length ? Math.max(0, (sTotal + tabZ)/slope) : 0;   // how far from a tab the floor still matters
       const floorAt = sPos=>{
         let d = Infinity;
         zones.forEach(([lo,hi])=>[-totalLen,0,totalLen].forEach(o=>{ d = Math.min(d, Math.max(lo-(sPos+o), 0, (sPos+o)-hi)); }));
@@ -9557,8 +9579,8 @@
       lines.push('G0 X'+fmt(toolpath[0].x)+' Y'+fmt(toolpath[0].y));
       lines.push('G0 Z1');
       lines.push('G1 Z0 F'+fmt(plunge)+' ; touch the surface, everything after ramps down');
-      const lastD = passDepths[passDepths.length-1];
-      const laps = passDepths.map((dd,i)=>({from: i? -passDepths[i-1] : 0, to:-dd}));
+      const lastD = sPass[sPass.length-1];
+      const laps = sPass.map((dd,i)=>({from: i? -sPass[i-1] : 0, to:-dd}));
       laps.push({from:-lastD, to:-lastD});                 // flat cleanup lap
       laps.forEach((lap,lapIdx)=>{
         const reversedPath = !closedLoop && lapIdx%2;
