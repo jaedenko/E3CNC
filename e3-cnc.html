@@ -9450,6 +9450,7 @@
     lines.push('; Corner slowdown: '+(cornerSlow?'ON (feed reduced on sharp turns)':'OFF'));
     lines.push('G21 ; units = mm');
     lines.push('G90 ; absolute positioning');
+    lines.push('M84 S0 ; disable stepper idle timeout, so Z/XY keep holding position during M0 pauses (a timed-out Z lets the Dremel gantry sag)');
     lines.push(...zRefHeader(safeZ, thickness));
 
     if(alignPass){
@@ -9605,6 +9606,7 @@
     lines.push('; ===================================================');
     lines.push('G21 ; units = mm');
     lines.push('G90 ; absolute positioning');
+    lines.push('M84 S0 ; disable stepper idle timeout, so Z/XY keep holding position during M0 pauses (a timed-out Z lets the Dremel gantry sag)');
     lines.push(...zRefHeader(safeZ, thickness));
     lines.push('G0 X'+fmt(minX)+' Y'+fmt(minY));
     lines.push('G0 X'+fmt(maxX)+' Y'+fmt(minY));
