@@ -9418,9 +9418,18 @@
     const isThroughCut = cutDepthInput >= thickness - 1e-6;
     const bit = parseFloat(document.getElementById('pBit').value);
     const radius = bit/2;
-    const depthPerPass = parseFloat(document.getElementById('pDepthPerPass').value);
-    const overcut = isThroughCut ? parseFloat(document.getElementById('pOvercut').value) : 0;
+    let depthPerPass = parseFloat(document.getElementById('pDepthPerPass').value);
     const feed = parseFloat(document.getElementById('pFeed').value);
+    // Removal-rate ceiling for this machine (flexy PETG Dremel mount, stock Ender 3 steppers). Cutting a 3mm
+    // slot at 0.5mm/pass x 200mm/min = 300 mm^3/min was already marginal, so never go above that.
+    const MAX_SLOT_MRR = 300;   // mm^3/min = bit diameter x depth per pass x feed (full-width slot)
+    const mrrWarnings = [];
+    if(bit*depthPerPass*feed > MAX_SLOT_MRR){
+      const capped = Math.max(0.1, Math.floor(MAX_SLOT_MRR/(bit*feed)*20)/20);
+      mrrWarnings.push('Depth per pass reduced from '+depthPerPass+' to '+capped+' mm: '+depthPerPass+' mm x '+feed+' mm/min in a '+bit+' mm slot removes too much material for this machine. Lower the feed rate to allow deeper passes.');
+      depthPerPass = capped;
+    }
+    const overcut = isThroughCut ? parseFloat(document.getElementById('pOvercut').value) : 0;
     const plunge = parseFloat(document.getElementById('pPlunge').value);
     const safeZ = parseFloat(document.getElementById('pSafeZ').value);
     const warmup = parseFloat(document.getElementById('pWarmup').value)||0;
@@ -9448,6 +9457,7 @@
     lines.push('; ===================================================');
     lines.push('; Toolpath style: gentle ramped laps (no straight plunges) -- build 3');
     lines.push('; Corner slowdown: '+(cornerSlow?'ON (feed reduced on sharp turns)':'OFF'));
+    mrrWarnings.forEach(w=>lines.push('; NOTE: '+w));
     lines.push('G21 ; units = mm');
     lines.push('G90 ; absolute positioning');
     lines.push('M84 S0 ; disable stepper idle timeout, so Z/XY keep holding position during M0 pauses (a timed-out Z lets the Dremel gantry sag)');
@@ -9468,7 +9478,7 @@
     lines.push('M0 ; PAUSE -- turn the Dremel ON at the recommended dial setting, then resume to start cutting');
     if(warmup>0) lines.push('G4 P'+fmt(warmup*1000)+' ; brief settle after resuming');
 
-    let warnings = [];
+    let warnings = mrrWarnings.slice();
     ordered.forEach((s, shapeIdx)=>{
       lines.push('; --- Shape '+(shapeIdx+1)+' ('+s.type+', '+s.cutType+') ---');
       let toolpath;
