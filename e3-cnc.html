@@ -366,6 +366,7 @@
         <div class="cut-type-key">
           <div><i style="background:var(--accent)"></i><b>Outline</b> — bit stays outside the line. The part comes out exactly the size you drew. Use for a piece's outer edge.</div>
           <div><i style="background:var(--pocket)"></i><b>Pocket / hole</b> — bit stays inside the line. The opening comes out exactly the size you drew. Use for holes, slots, cutouts.</div>
+          <div><i style="background:var(--pocket)"></i><b>Pocket - clear out</b> — like Pocket, but also removes everything inside the line with concentric passes, leaving a flat recess (e.g. a recessed logo). Slower; set Cut depth below the thickness for a recess.</div>
           <div><i style="background:var(--online)"></i><b>On line</b> — bit follows the line's centerline exactly, no compensation. The cut ends up one bit-radius smaller (outside edges) or larger (inside edges) than drawn on each side. Use for scoring/engraving or when you'll clean up the edge later.</div>
         </div>
       </div>
@@ -418,6 +419,7 @@
           </div>
           <div class="row2">
             <div class="field"><label>Depth per pass (mm)</label><input type="number" id="pDepthPerPass" value="1" step="0.1" min="0.05"></div>
+            <div class="field"><label>Pocket stepover (% of bit) <span class="hint">clear-out only, max 50</span></label><input type="number" id="pStepover" value="40" step="5" min="10" max="50"></div>
             <div class="field"><label>Safety overcut (mm) <span class="hint">into spoilboard</span></label><input type="number" id="pOvercut" value="0.1" step="0.05" min="0"></div>
           </div>
           <div class="row2">
@@ -8216,6 +8218,7 @@
   const COLORS = {
     outline: getCSS('--accent'),
     pocket: getCSS('--pocket'),
+    clear: getCSS('--pocket'),
     online: getCSS('--online'),
     excluded: getCSS('--excluded')
   };
@@ -8252,7 +8255,7 @@
   SETTINGS_FIELDS.forEach(id=>document.getElementById(id).addEventListener('change', saveMachineSettings));
   /* Named presets of the job settings (localStorage). */
   const PRESET_KEY = 'e3cnc_presets_v1';
-  const PRESET_FIELDS = ['pMaterial','pThickness','pCutDepth','pBit','pZRef','pDepthPerPass','pOvercut','pFeed','pPlunge','pSafeZ','pWarmup','pTabs','pTabWidth','pTabCount','pAlignPass','pCornerSlow'];
+  const PRESET_FIELDS = ['pMaterial','pThickness','pCutDepth','pBit','pZRef','pDepthPerPass','pStepover','pOvercut','pFeed','pPlunge','pSafeZ','pWarmup','pTabs','pTabWidth','pTabCount','pAlignPass','pCornerSlow'];
   const presetSel = document.getElementById('presetSel');
   const readPresets = ()=>{ try{ return JSON.parse(localStorage.getItem(PRESET_KEY))||{}; }catch(e){ return {}; } };
   const writePresets = o=>{ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){ alert('Browser storage is blocked — presets can\'t be saved here.'); } };
@@ -8868,6 +8871,7 @@
         <select ${s.closed?'':'disabled'}>
           <option value="outline" ${s.cutType==='outline'?'selected':''}>Outline (outside)</option>
           <option value="pocket" ${s.cutType==='pocket'?'selected':''}>Pocket / hole (inside)</option>
+          <option value="clear" ${s.cutType==='clear'?'selected':''}>Pocket - clear out (recess)</option>
           <option value="online" ${s.cutType==='online'?'selected':''}>On line</option>
         </select>
       `;
@@ -9302,7 +9306,7 @@
 
     const bit = parseFloat(document.getElementById('pBit').value)||0;
     sel.forEach(s=>{
-      if(s.cutType==='pocket' && s.closed){
+      if((s.cutType==='pocket'||s.cutType==='clear') && s.closed){
         const d = quickMinFeatureSize(s.points);
         if(bit >= d) msgs.push(`Shape (${s.type}) pocket looks smaller (~${d.toFixed(1)}mm) than your bit (${bit}mm) — it may not be cuttable.`);
       }
@@ -9353,6 +9357,27 @@
     const out = best.map(p=>({x:p.X/SCALE_CLIPPER, y:p.Y/SCALE_CLIPPER}));
     out.push({x:out[0].x, y:out[0].y});
     return out;
+  }
+
+  // Concentric rings for clearing out a pocket: first ring is the bit-radius-compensated boundary (the wall),
+  // each next ring steps inward by `step` until nothing is left. Handles pockets that split into several pieces.
+  // step <= 50% of the bit guarantees no uncut strip is left between the last ring and the middle.
+  function clearingRings(points, radius, step){
+    let path = points.map(p=>({X:Math.round(p.x*SCALE_CLIPPER), Y:Math.round(p.y*SCALE_CLIPPER)}));
+    path = path.filter((p,i)=> i===0 || p.X!==path[i-1].X || p.Y!==path[i-1].Y);
+    if(path.length<3) return [];
+    if(!ClipperLib.Clipper.Orientation(path)) path.reverse();
+    const shrink = (paths,d)=>{
+      const co = new ClipperLib.ClipperOffset(2, 0.25*SCALE_CLIPPER);
+      co.AddPaths(paths, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon);
+      const sol = new ClipperLib.Paths(); co.Execute(sol, -d*SCALE_CLIPPER); return sol;
+    };
+    const rings=[]; let cur = shrink([path], radius);
+    for(let guard=0; cur.length && guard<300; guard++){
+      cur.forEach(r=>{ if(r.length>=3){ const o=r.map(q=>({x:q.X/SCALE_CLIPPER,y:q.Y/SCALE_CLIPPER})); o.push({x:o[0].x,y:o[0].y}); rings.push(o); } });
+      cur = shrink(cur, step);
+    }
+    return rings;
   }
 
   function cumulativeLengths(pts){
@@ -9439,6 +9464,7 @@
     const alignPass = document.getElementById('pAlignPass').checked;
     const matSel = MATERIALS.find(m=>m.id===document.getElementById('pMaterial').value);
     const cornerSlow = document.getElementById('pCornerSlow').checked;
+    const stepoverPct = Math.min(50, Math.max(10, parseFloat(document.getElementById('pStepover').value)||40));
 
     const totalDepth = cutDepthInput + overcut;
     let passDepths = []; let d = depthPerPass;
@@ -9481,21 +9507,29 @@
     let warnings = mrrWarnings.slice();
     ordered.forEach((s, shapeIdx)=>{
       lines.push('; --- Shape '+(shapeIdx+1)+' ('+s.type+', '+s.cutType+') ---');
-      let toolpath;
-      if(s.cutType==='outline') toolpath = offsetPolygon(s.points, +radius);
-      else if(s.cutType==='pocket') toolpath = offsetPolygon(s.points, -radius);
-      else toolpath = s.points.slice();
+      let paths;   // toolpaths for this shape: one, except clear-out pockets which are concentric rings (wall first)
+      if(s.cutType==='clear') paths = s.closed ? clearingRings(s.points, radius, bit*stepoverPct/100) : [];
+      else {
+        let tp;
+        if(s.cutType==='outline') tp = offsetPolygon(s.points, +radius);
+        else if(s.cutType==='pocket') tp = offsetPolygon(s.points, -radius);
+        else tp = s.points.slice();
+        paths = tp ? [tp] : [];
+      }
 
-      if(!toolpath){
+      if(!paths.length){
         lines.push('; SKIPPED: could not compute a valid toolpath (feature likely smaller than bit).');
         warnings.push('Skipped a '+s.cutType+' shape — bit too large for that feature.');
         return;
       }
 
+      if(paths.length>1) lines.push('; Pocket clear-out: '+paths.length+' concentric passes, stepover '+fmt(bit*stepoverPct/100)+' mm');
+      paths.forEach((toolpath, ringIdx)=>{
+      if(paths.length>1) lines.push('; -- ring '+(ringIdx+1)+' of '+paths.length+' --');
       const closedLoop = s.closed;
       const cum = cumulativeLengths(toolpath);
       const totalLen = cum[cum.length-1];
-      const useTabs = tabsOn && closedLoop && totalLen > tabWidth*tabCount*1.5;
+      const useTabs = tabsOn && closedLoop && s.cutType!=='clear' && totalLen > tabWidth*tabCount*1.5;
       const zones = useTabs ? buildTabZones(totalLen, tabWidth, tabCount) : [];
       const tabLeft = Math.max(0.3, Math.min(1.5, thickness*0.3, thickness*0.6));
       const tabZ = -(thickness - tabLeft);
@@ -9544,6 +9578,7 @@
         }
       });
       lines.push('G0 Z'+fmt(safeZ));
+      });
     });
 
     lines.push('; --- Turn the Dremel OFF by hand now ---');
