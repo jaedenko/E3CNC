@@ -3,6 +3,8 @@
 A single-file, browser-based CAM tool for turning SVG/DXF plate designs into Marlin-compatible
 G-code for a stock Ender 3 converted to a CNC router/engraver (Dremel-based rotary tool spindle).
 
+BIT I USE: End Mill Engraving Milling Cutter 3mm 1/8"Shank
+
 ## CAD
 Viewable model: https://a360.co/4gewT91
 
