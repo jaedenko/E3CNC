@@ -359,7 +359,6 @@
             <div class="field"><label>Material thickness (mm)</label><input type="number" id="pThickness" value="6" step="0.1" min="0.1"></div>
             <label class="checkline" style="grid-column:1/-1"><input type="checkbox" id="pRecut">Re-cut mode: go deeper on grooves that are already cut</label>
             <div class="field only-new"><label>Cut depth (mm) <span class="hint">shallower = pocket, not through</span></label><input type="number" id="pCutDepth" value="6" step="0.1" min="0.05"></div>
-            <div class="field only-recut" hidden><label>Already cut to (mm) <span class="hint">depth of the groove now (measure it, enter ~0.5 less)</span></label><input type="number" id="pStartDepth" value="0" step="0.1" min="0"></div>
             <div class="field only-recut" hidden><label>Go deeper by (mm) <span class="hint">extra depth below what's cut now</span></label><input type="number" id="pDeeperBy" value="1" step="0.1" min="0.05"></div>
           </div>
           <div class="field"><label>Bit diameter (mm)</label><input type="number" id="pBit" value="3.175" step="0.05" min="0.1"></div>
@@ -8884,7 +8883,7 @@
           <option value="online" ${s.cutType==='online'?'selected':''}>On line</option>
         </select>
         <label class="only-new" title="Cut this shape to its own FINAL depth, measured from the top. Leave blank to use the global Cut depth.">depth <input class="sdepth" type="number" step="0.1" min="0.05" value="${s.depth>0?s.depth:''}" placeholder="${document.getElementById('pCutDepth').value}"> mm</label>
-        <label class="only-recut" hidden title="How deep this groove is cut right now. Blank = the global 'Already cut to'. Enter a little LESS than the real depth.">already at <input class="sfrom" type="number" step="0.1" min="0" value="${s.startDepth>0?s.startDepth:''}" placeholder="${document.getElementById('pStartDepth').value}"> mm</label>
+        <label class="only-recut" hidden title="How deep this groove is cut right now. Blank = the global 'Already cut to'. Enter a little LESS than the real depth.">already at <input class="sfrom" type="number" step="0.1" min="0" value="${s.startDepth>0?s.startDepth:''}" placeholder="0"> mm</label>
         <label class="only-recut" hidden title="How much deeper to cut this shape than it is now. Blank = the global 'Go deeper by'.">deeper by <input class="sextra" type="number" step="0.1" min="0.05" value="${s.extra>0?s.extra:''}" placeholder="${document.getElementById('pDeeperBy').value}"> mm</label>
         <span class="srem" title="Depth still to cut on this shape (depth minus from)"></span>
         </div>
@@ -9315,16 +9314,14 @@
   // New-cut mode: each shape is cut from the top down to `depth` (its own, else the global Cut depth).
   // Re-cut mode:  each shape starts at `already at` (its own, else global) and goes `deeper by` (its own, else global).
   const recutOn = ()=>document.getElementById('pRecut').checked;
-  function shapeFrom(s){ return recutOn() ? (s.startDepth>0 ? s.startDepth : (parseFloat(document.getElementById('pStartDepth').value)||0)) : 0; }
+  function shapeFrom(s){ return recutOn() && s.startDepth>0 ? s.startDepth : 0; }
   function shapeTarget(s, th){
     if(recutOn()){
       const e = s.extra>0 ? s.extra : (parseFloat(document.getElementById('pDeeperBy').value)||0);
-      const t = shapeFrom(s) + e;
-      return th>0 ? Math.min(t, th) : t;
+      return shapeFrom(s) + e;       // no clamp to the stated thickness: the real stock may differ
     }
     const g = parseFloat(document.getElementById('pCutDepth').value) || th;
-    const t = s.depth>0 ? s.depth : g;
-    return th>0 ? Math.min(t, th) : t;
+    return s.depth>0 ? s.depth : g;
   }
   function applyMode(){
     const rc = recutOn();
@@ -9333,26 +9330,25 @@
     updateRemaining(); renderCanvas(); validateReady();
   }
   document.getElementById('pRecut').addEventListener('change', applyMode);
-  ['pStartDepth','pDeeperBy'].forEach(id=>document.getElementById(id).addEventListener('input', ()=>{
-    document.querySelectorAll(id==='pStartDepth'?'.sfrom':'.sextra').forEach(i=>i.placeholder=document.getElementById(id).value);
+  document.getElementById('pDeeperBy').addEventListener('input', ()=>{
+    document.querySelectorAll('.sextra').forEach(i=>i.placeholder=document.getElementById('pDeeperBy').value);
     updateRemaining(); validateReady();
-  }));
+  });
   // live "what will this shape do" readout on every row
   function updateRemaining(){
     const th = parseFloat(document.getElementById('pThickness').value)||0;
     const gDepth = parseFloat(document.getElementById('pCutDepth').value)||th;
-    const gFrom = parseFloat(document.getElementById('pStartDepth').value)||0;
     const gExtra = parseFloat(document.getElementById('pDeeperBy').value)||0;
     const r2 = v=>Math.round(v*100)/100;
     document.querySelectorAll('.shape-row').forEach(row=>{
       let txt;
       if(recutOn()){
-        const f = parseFloat(row.querySelector('.sfrom').value) || gFrom;
+        const f = parseFloat(row.querySelector('.sfrom').value) || 0;
         const e = parseFloat(row.querySelector('.sextra').value) || gExtra;
-        const t = th>0 ? Math.min(f+e, th) : f+e;
-        txt = t>f ? 'cuts '+r2(f)+' → '+r2(t)+' mm  (+'+r2(t-f)+')' : 'nothing to cut (already at full depth)';
+        const t = f+e;
+        txt = t>f ? 'cuts '+r2(f)+' → '+r2(t)+' mm  (+'+r2(t-f)+')' : 'nothing to cut (enter a deeper-by amount)';
       } else {
-        const d = Math.min(parseFloat(row.querySelector('.sdepth').value) || gDepth, th||Infinity);
+        const d = parseFloat(row.querySelector('.sdepth').value) || gDepth;
         txt = 'cuts 0 → '+r2(d)+' mm';
       }
       row.querySelector('.srem').textContent = txt;
@@ -9395,8 +9391,7 @@
     const bedW = parseFloat(document.getElementById('pBedW').value)||220;
     const bedH = parseFloat(document.getElementById('pBedH').value)||220;
     const thicknessV = parseFloat(document.getElementById('pThickness').value)||0;
-    sel.forEach(s=>{ const f=shapeFrom(s), t=shapeTarget(s, thicknessV); if(t<=f+1e-6) msgs.push('A selected shape has nothing to cut — '+(recutOn()?'"deeper by" is 0 or it is already at full depth.':'its depth is 0.')+' It will be skipped.'); });
-    sel.forEach(s=>{ if(s.depth>thicknessV+1e-6) msgs.push('A shape has a depth ('+s.depth+' mm) greater than the material thickness ('+thicknessV+' mm) — it will only be cut to the thickness.'); });
+    sel.forEach(s=>{ const f=shapeFrom(s), t=shapeTarget(s, thicknessV); if(t<=f+1e-6) msgs.push('A selected shape has nothing to cut — '+(recutOn()?'"deeper by" is 0.':'its depth is 0.')+' It will be skipped.'); });
     const outOfBounds = state.shapesLocal.length && (state.offset.x<0 || state.offset.y<0 ||
       (state.offset.x+state.designSize.w)>bedW || (state.offset.y+state.designSize.h)>bedH);
     if(outOfBounds) msgs.push('Design extends outside the bed area — drag it fully inside before generating G-code.');
