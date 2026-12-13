@@ -8777,7 +8777,7 @@
       const c = rest.pop();
       extend(c); c.pointsRaw.reverse(); extend(c);   // grow from both ends
       const P=c.pointsRaw;
-      if(P.length>3 && near(P[0], P[P.length-1])){ P.pop(); c.closed=true; c.type='path'; }
+      if(P.length>3 && near(P[0], P[P.length-1])){ P[P.length-1]={...P[0]}; c.closed=true; c.type='path'; }   // keep last==first like every other closed shape, so the closing edge (e.g. a straight slot side) is drawn and cut
       out.push(c);
     }
     return out;
