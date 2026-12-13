@@ -188,6 +188,7 @@
   .shape-row:hover{border-color:var(--text-faint);}
   .shape-opts{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   .shape-opts label{font-family:var(--font-mono);font-size:10.5px;color:var(--text-dim);display:flex;align-items:center;gap:4px;}
+  .shape-opts .srem{font-family:var(--font-mono);font-size:10.5px;color:var(--accent-2);}
   .shape-opts input.sdepth,.shape-opts input.sfrom{width:58px;background:var(--input-bg);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:10.5px;border-radius:3px;padding:3px 4px;}
   .shape-meta{display:flex;flex-direction:column;gap:1px;min-width:0;}
   .shape-meta .nm{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -8881,6 +8882,7 @@
         </select>
         <label title="Cut this shape to its own depth. Leave blank to use the global Cut depth.">depth <input class="sdepth" type="number" step="0.1" min="0.05" value="${s.depth>0?s.depth:''}" placeholder="${document.getElementById('pCutDepth').value}"> mm</label>
         <label title="Already cut this deep on a previous run. Leave blank to use the global 'Already cut to'. Enter a little LESS than the real groove depth.">from <input class="sfrom" type="number" step="0.1" min="0" value="${s.startDepth>0?s.startDepth:''}" placeholder="${document.getElementById('pStartDepth').value}"> mm</label>
+        <span class="srem" title="Depth still to cut on this shape (depth minus from)"></span>
         </div>
       `;
       row.querySelector('input[type=checkbox]').addEventListener('change', e=>{
@@ -8889,10 +8891,13 @@
       const sel = row.querySelector('select');
       if(!s.closed) sel.value='online';
       sel.addEventListener('change', e=>{ pushHistory(); s.cutType = e.target.value; renderShapeList(); renderCanvas(); updateDRO(); validateReady(); });
+      row.querySelector('.sdepth').addEventListener('input', ()=>setTimeout(updateRemaining,0));
+      row.querySelector('.sfrom').addEventListener('input', ()=>setTimeout(updateRemaining,0));
       row.querySelector('.sdepth').addEventListener('change', e=>{
         pushHistory(); const v=parseFloat(e.target.value); s.depth = v>0 ? v : null;
         renderCanvas(); updateDRO(); validateReady();
       });
+      setTimeout(updateRemaining,0);
       row.querySelector('.sfrom').addEventListener('change', e=>{
         pushHistory(); const v=parseFloat(e.target.value); s.startDepth = v>0 ? v : null;
         renderCanvas(); validateReady();
@@ -9298,6 +9303,19 @@
   // Cut depth defaults to full thickness; once the user edits it directly, stop auto-following.
   let cutDepthCustomized = false;
   document.getElementById('pStartDepth').addEventListener('input', ()=>{ const v=document.getElementById('pStartDepth').value; document.querySelectorAll('.sfrom').forEach(i=>i.placeholder=v); });
+  // "to cut" readout on every shape row = target depth minus starting depth (uses the shape's own values, else the globals)
+  function updateRemaining(){
+    const th = parseFloat(document.getElementById('pThickness').value)||0;
+    const gDepth = parseFloat(document.getElementById('pCutDepth').value)||th;
+    const gFrom = parseFloat(document.getElementById('pStartDepth').value)||0;
+    document.querySelectorAll('.shape-row').forEach(row=>{
+      const d = parseFloat(row.querySelector('.sdepth').value) || gDepth;
+      const f = parseFloat(row.querySelector('.sfrom').value) || gFrom;
+      const rem = Math.max(0, Math.min(d, th||d) - f);
+      row.querySelector('.srem').textContent = rem>0 ? '= '+(Math.round(rem*100)/100)+' mm to cut' : 'nothing to cut';
+    });
+  }
+  ['pCutDepth','pStartDepth','pThickness'].forEach(id=>document.getElementById(id).addEventListener('input', updateRemaining));
   function syncDepthPlaceholders(){ const v=document.getElementById('pCutDepth').value; document.querySelectorAll('.sdepth').forEach(i=>i.placeholder=v); }
   document.getElementById('pCutDepth').addEventListener('input', ()=>{ cutDepthCustomized = true; syncDepthPlaceholders(); renderCanvas(); });
   document.getElementById('pThickness').addEventListener('input', e=>{
