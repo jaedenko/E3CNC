@@ -188,7 +188,7 @@
   .shape-row:hover{border-color:var(--text-faint);}
   .shape-opts{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
   .shape-opts label{font-family:var(--font-mono);font-size:10.5px;color:var(--text-dim);display:flex;align-items:center;gap:4px;}
-  .shape-opts input.sdepth{width:58px;background:var(--input-bg);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:10.5px;border-radius:3px;padding:3px 4px;}
+  .shape-opts input.sdepth,.shape-opts input.sfrom{width:58px;background:var(--input-bg);border:1px solid var(--line);color:var(--text);font-family:var(--font-mono);font-size:10.5px;border-radius:3px;padding:3px 4px;}
   .shape-meta{display:flex;flex-direction:column;gap:1px;min-width:0;}
   .shape-meta .nm{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .shape-meta .sub{font-family:var(--font-mono);font-size:10px;color:var(--text-faint);}
@@ -356,6 +356,7 @@
           <div class="row2">
             <div class="field"><label>Material thickness (mm)</label><input type="number" id="pThickness" value="6" step="0.1" min="0.1"></div>
             <div class="field"><label>Cut depth (mm) <span class="hint">shallower = pocket, not through</span></label><input type="number" id="pCutDepth" value="6" step="0.1" min="0.05"></div>
+            <div class="field"><label>Already cut to (mm) <span class="hint">re-cutting deeper: skips the air</span></label><input type="number" id="pStartDepth" value="0" step="0.1" min="0"></div>
           </div>
           <div class="field"><label>Bit diameter (mm)</label><input type="number" id="pBit" value="3.175" step="0.05" min="0.1"></div>
         </div>
@@ -8879,6 +8880,7 @@
           <option value="online" ${s.cutType==='online'?'selected':''}>On line</option>
         </select>
         <label title="Cut this shape to its own depth. Leave blank to use the global Cut depth.">depth <input class="sdepth" type="number" step="0.1" min="0.05" value="${s.depth>0?s.depth:''}" placeholder="${document.getElementById('pCutDepth').value}"> mm</label>
+        <label title="Already cut this deep on a previous run. Leave blank to use the global 'Already cut to'. Enter a little LESS than the real groove depth.">from <input class="sfrom" type="number" step="0.1" min="0" value="${s.startDepth>0?s.startDepth:''}" placeholder="${document.getElementById('pStartDepth').value}"> mm</label>
         </div>
       `;
       row.querySelector('input[type=checkbox]').addEventListener('change', e=>{
@@ -8890,6 +8892,10 @@
       row.querySelector('.sdepth').addEventListener('change', e=>{
         pushHistory(); const v=parseFloat(e.target.value); s.depth = v>0 ? v : null;
         renderCanvas(); updateDRO(); validateReady();
+      });
+      row.querySelector('.sfrom').addEventListener('change', e=>{
+        pushHistory(); const v=parseFloat(e.target.value); s.startDepth = v>0 ? v : null;
+        renderCanvas(); validateReady();
       });
       row.querySelector('.del').addEventListener('click', ()=>deleteShapes(new Set([s.id])));
       if(state.picked.has(s.id)) row.style.borderColor = '#ff5c5c';
@@ -9291,6 +9297,7 @@
 
   // Cut depth defaults to full thickness; once the user edits it directly, stop auto-following.
   let cutDepthCustomized = false;
+  document.getElementById('pStartDepth').addEventListener('input', ()=>{ const v=document.getElementById('pStartDepth').value; document.querySelectorAll('.sfrom').forEach(i=>i.placeholder=v); });
   function syncDepthPlaceholders(){ const v=document.getElementById('pCutDepth').value; document.querySelectorAll('.sdepth').forEach(i=>i.placeholder=v); }
   document.getElementById('pCutDepth').addEventListener('input', ()=>{ cutDepthCustomized = true; syncDepthPlaceholders(); renderCanvas(); });
   document.getElementById('pThickness').addEventListener('input', e=>{
@@ -9474,6 +9481,7 @@
     const safeZ = parseFloat(document.getElementById('pSafeZ').value);
     const warmup = parseFloat(document.getElementById('pWarmup').value)||0;
     const tabsWanted = document.getElementById('pTabs').checked;
+    const startGlobal = parseFloat(document.getElementById('pStartDepth').value)||0;
     const tabWidth = parseFloat(document.getElementById('pTabWidth').value);
     const tabCount = parseInt(document.getElementById('pTabCount').value);
     const alignPass = document.getElementById('pAlignPass').checked;
@@ -9577,10 +9585,24 @@
         return [...new Set(bs.filter(t=>t>s0+1e-9 && t<=s1+1e-9))].sort((p,q)=>p-q);
       };
       lines.push('G0 X'+fmt(toolpath[0].x)+' Y'+fmt(toolpath[0].y));
-      lines.push('G0 Z1');
-      lines.push('G1 Z0 F'+fmt(plunge)+' ; touch the surface, everything after ramps down');
-      const lastD = sPass[sPass.length-1];
-      const laps = sPass.map((dd,i)=>({from: i? -sPass[i-1] : 0, to:-dd}));
+      // Re-cutting deeper: the groove is already cut down to `startD`, so skip the air above it. Descend straight down the
+      // existing groove (same path, same start point), rapid until 3 mm above the old floor, then at plunge speed.
+      let startD = Math.max(0, s.startDepth>0 ? s.startDepth : startGlobal);
+      if(zones.length) startD = Math.min(startD, -tabZ);   // the start point sits on a holding tab: never plunge past tab height
+      const passesLeft = sPass.filter(dd=>dd > startD + 1e-6);
+      if(startD>0 && !passesLeft.length){ lines.push('; Skipped: already cut to '+fmt(startD)+' mm, which is at or below this shape\'s depth.'); return; }
+      if(startD>0){
+        lines.push('; Re-cut: groove assumed already cut to '+fmt(startD)+' mm -- piece and Z zero must not have moved since the first run');
+        if(startD>3) lines.push('G0 Z'+fmt(-(startD-3)));
+        else lines.push('G0 Z1');
+        lines.push('G1 Z'+fmt(-startD)+' F'+fmt(plunge)+' ; plunge speed down to the old floor (should be air)');
+      } else {
+        lines.push('G0 Z1');
+        lines.push('G1 Z0 F'+fmt(plunge)+' ; touch the surface, everything after ramps down');
+      }
+      const lapPasses = startD>0 ? passesLeft : sPass;
+      const lastD = lapPasses[lapPasses.length-1];
+      const laps = lapPasses.map((dd,i)=>({from: i? -lapPasses[i-1] : -startD, to:-dd}));
       laps.push({from:-lastD, to:-lastD});                 // flat cleanup lap
       laps.forEach((lap,lapIdx)=>{
         const reversedPath = !closedLoop && lapIdx%2;
