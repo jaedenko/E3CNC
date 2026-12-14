@@ -56,4 +56,4 @@ board before you flash it, and wear eye and ear protection.
 E3-CNC is an independent project and is not affiliated with or endorsed by Creality, Dremel,
 Autodesk, Marlin or Instagram. Product names are trademarks of their owners.
 
-Copyright (c) 2026 James Japhet, Big Guy Enterprises.
+Copyright (c) 2026 James Japhet, Big Guy Enterprises. Released under the [MIT License](LICENSE).
