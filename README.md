@@ -15,6 +15,8 @@ Downloadable CAD: [`E3CNC_V1.step`](https://github.com/jaedenko/E3CNC/raw/main/E
 checks disabled, since there's no hotend/bed to report temperatures).
 
 ## Usage
+Release site: the repo root serves `index.html` (release page); the tool lives at `/cam`.
+
 Open `e3-cnc.html` directly in a browser (Chrome/Edge recommended for the native Save-As dialog;
 works in Firefox/Safari with a fallback download). No build step, no install — everything runs
 client-side in the page.

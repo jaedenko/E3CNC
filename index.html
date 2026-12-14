@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E3CNC: a stock Ender 3 that cuts plywood</title>
+<meta name="description" content="Release page for E3CNC, an Ender 3 converted into a CNC router with a Dremel. Download the CAD, firmware and the free browser CAM tool.">
+<meta property="og:title" content="E3CNC: a stock Ender 3 that cuts plywood">
+<meta property="og:description" content="Download the CAD, firmware and the free browser-based CAM tool.">
+<meta property="og:image" content="img/e3cnc-cad-1.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1f3b'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23ffd43b' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1f3b; --panel:#102a4f; --deep:#07152a; --line:#34568a;
+  --text:#e9f1fd; --mute:#a3b8d6; --hi:#ffd43b; --on-hi:#0b1f3b;
+  --ply:#d9b383; --ply-lo:#b98f5e;
+  --gutter:clamp(16px,4vw,56px);
+  --max:1180px;
+  --font:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:400 1.0625rem/1.6 var(--font);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--hi);outline-offset:3px;border-radius:2px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gutter)}
+h1,h2,h3{font-family:var(--font);margin:0;line-height:1.02;letter-spacing:-.01em}
+h1{font-stretch:115%;font-weight:850;font-size:clamp(2.5rem,5.6vw,4.7rem)}
+h2{font-stretch:118%;font-weight:800;font-size:clamp(1.9rem,4vw,3.1rem);max-width:18ch}
+h3{font-weight:700;font-size:1.15rem;line-height:1.25}
+p{margin:0}
+.lead{font-size:clamp(1.1rem,1.6vw,1.3rem);color:var(--mute);max-width:46ch}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:10;background:rgba(11,31,59,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:20px;height:56px}
+.mark{font-stretch:125%;font-weight:850;text-decoration:none;font-size:1.15rem;margin-right:auto}
+.bar nav{display:flex;gap:22px;font-size:.95rem;font-weight:500}
+.bar nav a{text-decoration:none;color:var(--mute)}
+.bar nav a:hover{color:var(--text)}
+@media(max-width:640px){.bar nav a:not(.gh){display:none}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 22px;border-radius:4px;font-weight:700;text-decoration:none;border:2px solid var(--hi);font-size:1rem;line-height:1;cursor:pointer;font-family:inherit}
+.btn.solid{background:var(--hi);color:var(--on-hi)}
+.btn.solid:hover{background:#ffe27a;border-color:#ffe27a}
+.btn.ghost{color:var(--hi);background:transparent}
+.btn.ghost:hover{background:rgba(255,212,59,.12)}
+
+/* hero */
+.hero{padding:clamp(36px,6vw,84px) 0 clamp(48px,7vw,96px)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(28px,5vw,72px);align-items:center}
+.hero .copy{display:grid;gap:26px;justify-items:start}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px}
+.hero .facts{color:var(--mute);font-size:.95rem;max-width:46ch}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.hero figure{order:-1}}
+
+figure{margin:0}
+.cut{position:relative}
+.cut svg{display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.cut .readout{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font:500 .85rem var(--mono);color:var(--mute);min-height:1.4em}
+.cut .readout b{color:var(--hi);font-weight:600}
+.cut button{background:none;border:0;color:var(--mute);font:inherit;font-family:var(--font);font-size:.9rem;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:2px 0}
+.cut button:hover{color:var(--text)}
+.cut button[hidden]{display:none}
+#bit{filter:drop-shadow(0 0 5px rgba(255,212,59,.9))}
+#part{transition:transform .9s cubic-bezier(.2,.8,.2,1),filter .9s}
+#part.lift{transform:translate(-1.6px,-2px);filter:drop-shadow(2px 3px 2px rgba(40,20,0,.5))}
+
+/* sections */
+section{padding:clamp(56px,8vw,112px) 0;border-top:1px solid var(--line)}
+section>.wrap>header{display:grid;gap:14px;margin-bottom:clamp(28px,4vw,52px)}
+
+/* files */
+.files{list-style:none;margin:0;padding:0;border-top:2px solid var(--text)}
+.files li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) auto;gap:8px 32px;align-items:center;padding:26px 0;border-bottom:1px solid var(--line)}
+.files .name{font-stretch:112%;font-weight:750;font-size:clamp(1.25rem,2.4vw,1.75rem);line-height:1.1;overflow-wrap:anywhere}
+.files .name small{display:block;margin-top:6px;font:500 .85rem var(--mono);color:var(--mute);letter-spacing:0}
+.files p{color:var(--mute);max-width:52ch}
+@media(max-width:760px){.files li{grid-template-columns:1fr;gap:12px;padding:22px 0}.files li .btn{justify-self:start}}
+
+/* machine */
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,24px)}
+.pair figure{background:#fff;border-radius:6px;padding:12px 12px 0;color:#1b2a3d}
+.pair img{display:block;width:100%;height:auto}
+.pair figcaption{padding:10px 4px 12px;font-size:.88rem;color:#4a5b70}
+@media(max-width:620px){.pair{grid-template-columns:1fr}}
+dl.sheet{margin:clamp(28px,4vw,48px) 0 0;display:grid;grid-template-columns:max-content 1fr;gap:0 clamp(20px,4vw,48px);border-top:2px solid var(--text)}
+dl.sheet dt,dl.sheet dd{margin:0;padding:14px 0;border-bottom:1px solid var(--line)}
+dl.sheet dt{font-weight:700}
+dl.sheet dd{color:var(--mute)}
+@media(max-width:560px){dl.sheet{grid-template-columns:1fr}dl.sheet dt{padding-bottom:0;border:0}}
+
+/* cam tool */
+.cam{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr);gap:clamp(28px,5vw,64px);align-items:start}
+.cam .shot{border-radius:6px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 60px -24px rgba(0,0,0,.6)}
+.cam .shot img{display:block;width:100%;height:auto}
+.cam .text{display:grid;gap:28px;justify-items:start}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px;width:100%}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:2.2rem 1fr;gap:12px;align-items:baseline}
+ol.steps li::before{content:counter(s);font-stretch:125%;font-weight:850;font-size:1.5rem;color:var(--hi);line-height:1}
+ol.steps b{font-weight:700}
+ol.steps span{color:var(--mute)}
+ul.can{margin:0;padding:0;list-style:none;columns:2;column-gap:32px;color:var(--mute);font-size:.98rem}
+ul.can li{break-inside:avoid;padding:5px 0 5px 18px;position:relative}
+ul.can li::before{content:"";position:absolute;left:0;top:.95em;width:8px;height:2px;background:var(--hi)}
+@media(max-width:860px){.cam{grid-template-columns:1fr}ul.can{columns:1}}
+
+/* instagram band */
+.ig{background:var(--hi);color:var(--on-hi);border-top:0}
+.ig .wrap{display:grid;grid-template-columns:auto 1fr auto;gap:clamp(20px,4vw,56px);align-items:center}
+.ig .num{font-stretch:125%;font-weight:900;font-size:clamp(3.4rem,10vw,8rem);line-height:.9;letter-spacing:-.03em}
+.ig p{font-size:1.15rem;font-weight:500;max-width:30ch}
+.ig .btn{border-color:var(--on-hi);background:var(--on-hi);color:var(--hi)}
+.ig .btn:hover{background:#16345f;border-color:#16345f}
+.ig :focus-visible{outline-color:var(--on-hi)}
+@media(max-width:760px){.ig .wrap{grid-template-columns:1fr;justify-items:start}}
+
+/* notes */
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,72px);list-style:none;margin:0;padding:0;border-top:2px solid var(--text)}
+.notes li{padding:22px 0;border-bottom:1px solid var(--line);display:grid;gap:6px}
+.notes p{color:var(--mute)}
+@media(max-width:760px){.notes{grid-template-columns:1fr}}
+.warn{margin-top:36px;padding:18px 22px;border-left:4px solid var(--hi);background:var(--panel);color:var(--mute);max-width:70ch}
+.warn b{color:var(--text)}
+
+footer{padding:40px 0 56px;border-top:1px solid var(--line);color:var(--mute);font-size:.95rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 22px}
+footer a{text-underline-offset:3px}
+
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}#part{transition:none}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="mark" href="#top">E3CNC</a>
+    <nav aria-label="Sections">
+      <a href="#files">Files</a>
+      <a href="#machine">Machine</a>
+      <a href="#cam">CAM tool</a>
+      <a href="#notes">Notes</a>
+      <a class="gh" href="https://github.com/jaedenko/E3CNC">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<div class="hero">
+  <div class="wrap">
+    <div class="copy">
+      <h1>A stock Ender 3 that cuts plywood.</h1>
+      <p class="lead">A Dremel 3000 replaces the extruder. A custom underside power mount holds it, and a free browser tool turns your SVG or DXF into G-code. Everything is open and downloadable below.</p>
+      <div class="cta">
+        <a class="btn solid" href="/cam">Open the CAM tool</a>
+        <a class="btn ghost" href="#files">Get the files</a>
+      </div>
+      <p class="facts">The plate in the animation is the real Holder V2 drawing, a chevron with two slots and three holes.</p>
+    </div>
+
+    <figure class="cut" aria-label="Animation of the machine cutting a chevron-shaped plate with two slots and three holes out of plywood">
+      <svg viewBox="0 0 140 96" id="stage" role="img" aria-hidden="true">
+        <defs>
+          <pattern id="grain" width="140" height="3.2" patternUnits="userSpaceOnUse">
+            <rect width="140" height="3.2" fill="#d9b383"/>
+            <path d="M0 .8 C30 .2 60 1.4 90 .7 S125 .4 140 .9" stroke="#c9a06c" stroke-width=".35" fill="none"/>
+            <path d="M0 2.3 C25 2.9 70 1.8 105 2.5 S130 2.2 140 2.4" stroke="#c19863" stroke-width=".25" fill="none"/>
+          </pattern>
+        </defs>
+        <rect width="140" height="96" fill="url(#grain)"/>
+        <g id="holes-dark" fill="#07152a"><circle cx="31.11" cy="67.45" r="4.0"/><circle cx="108.89" cy="67.45" r="4.0"/><circle cx="70.0" cy="28.56" r="4.0"/></g>
+        <g id="slots-dark" fill="#07152a"><path d="M101.82 57.55 L78.49 34.21 L78.33 34.07 L78.15 33.94 L77.96 33.84 L77.76 33.75 L77.56 33.69 L77.34 33.65 L77.13 33.63 L76.91 33.63 L76.7 33.66 L76.49 33.72 L76.28 33.79 L76.09 33.89 L75.91 34.0 L75.74 34.14 L75.59 34.29 L75.45 34.46 L75.33 34.64 L75.24 34.84 L75.16 35.04 L75.11 35.25 L75.08 35.46 L75.08 35.68 L75.09 35.9 L75.13 36.11 L75.2 36.32 L75.28 36.52 L75.39 36.7 L75.52 36.88 L75.66 37.04 L99.0 60.38 L99.15 60.52 L99.32 60.64 L99.5 60.74 L99.69 60.83 L99.89 60.89 L100.1 60.94 L100.3 60.96 L100.51 60.96 L100.72 60.94 L100.93 60.89 L101.13 60.83 L101.32 60.74 L101.5 60.64 L101.67 60.52 L101.82 60.38 L101.96 60.22 L102.09 60.05 L102.19 59.87 L102.28 59.68 L102.34 59.48 L102.38 59.27 L102.41 59.07 L102.41 58.86 L102.38 58.65 L102.34 58.44 L102.28 58.24 L102.19 58.05 L102.09 57.87 L101.96 57.7 L101.82 57.55Z"/><path d="M38.18 57.55 L38.04 57.71 L37.91 57.88 L37.81 58.07 L37.72 58.27 L37.66 58.48 L37.62 58.69 L37.6 58.91 L37.6 59.12 L37.63 59.34 L37.69 59.55 L37.76 59.75 L37.86 59.95 L37.97 60.13 L38.11 60.3 L38.26 60.45 L38.43 60.59 L38.61 60.7 L38.81 60.8 L39.01 60.87 L39.22 60.93 L39.44 60.95 L39.65 60.96 L39.87 60.94 L40.08 60.9 L40.29 60.84 L40.49 60.75 L40.68 60.65 L40.85 60.52 L41.01 60.38 L64.35 37.04 L64.49 36.89 L64.61 36.72 L64.71 36.53 L64.8 36.34 L64.86 36.14 L64.91 35.94 L64.93 35.73 L64.93 35.52 L64.91 35.31 L64.86 35.11 L64.8 34.91 L64.71 34.72 L64.61 34.54 L64.49 34.37 L64.35 34.21 L64.19 34.07 L64.02 33.95 L63.84 33.84 L63.65 33.76 L63.45 33.7 L63.25 33.65 L63.04 33.63 L62.83 33.63 L62.62 33.65 L62.42 33.7 L62.22 33.76 L62.02 33.84 L61.84 33.95 L61.67 34.07 L61.52 34.21 L38.18 57.55Z"/></g>
+        <g id="kerf" fill="none" stroke="#07152a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="31.11" cy="67.45" r="4.0"/><circle cx="108.89" cy="67.45" r="4.0"/><circle cx="70.0" cy="28.56" r="4.0"/><path d="M101.82 57.55 L78.49 34.21 L78.33 34.07 L78.15 33.94 L77.96 33.84 L77.76 33.75 L77.56 33.69 L77.34 33.65 L77.13 33.63 L76.91 33.63 L76.7 33.66 L76.49 33.72 L76.28 33.79 L76.09 33.89 L75.91 34.0 L75.74 34.14 L75.59 34.29 L75.45 34.46 L75.33 34.64 L75.24 34.84 L75.16 35.04 L75.11 35.25 L75.08 35.46 L75.08 35.68 L75.09 35.9 L75.13 36.11 L75.2 36.32 L75.28 36.52 L75.39 36.7 L75.52 36.88 L75.66 37.04 L99.0 60.38 L99.15 60.52 L99.32 60.64 L99.5 60.74 L99.69 60.83 L99.89 60.89 L100.1 60.94 L100.3 60.96 L100.51 60.96 L100.72 60.94 L100.93 60.89 L101.13 60.83 L101.32 60.74 L101.5 60.64 L101.67 60.52 L101.82 60.38 L101.96 60.22 L102.09 60.05 L102.19 59.87 L102.28 59.68 L102.34 59.48 L102.38 59.27 L102.41 59.07 L102.41 58.86 L102.38 58.65 L102.34 58.44 L102.28 58.24 L102.19 58.05 L102.09 57.87 L101.96 57.7 L101.82 57.55Z"/><path d="M38.18 57.55 L38.04 57.71 L37.91 57.88 L37.81 58.07 L37.72 58.27 L37.66 58.48 L37.62 58.69 L37.6 58.91 L37.6 59.12 L37.63 59.34 L37.69 59.55 L37.76 59.75 L37.86 59.95 L37.97 60.13 L38.11 60.3 L38.26 60.45 L38.43 60.59 L38.61 60.7 L38.81 60.8 L39.01 60.87 L39.22 60.93 L39.44 60.95 L39.65 60.96 L39.87 60.94 L40.08 60.9 L40.29 60.84 L40.49 60.75 L40.68 60.65 L40.85 60.52 L41.01 60.38 L64.35 37.04 L64.49 36.89 L64.61 36.72 L64.71 36.53 L64.8 36.34 L64.86 36.14 L64.91 35.94 L64.93 35.73 L64.93 35.52 L64.91 35.31 L64.86 35.11 L64.8 34.91 L64.71 34.72 L64.61 34.54 L64.49 34.37 L64.35 34.21 L64.19 34.07 L64.02 33.95 L63.84 33.84 L63.65 33.76 L63.45 33.7 L63.25 33.65 L63.04 33.63 L62.83 33.63 L62.62 33.65 L62.42 33.7 L62.22 33.76 L62.02 33.84 L61.84 33.95 L61.67 34.07 L61.52 34.21 L38.18 57.55Z"/><path d="M64.7 44.47 L36.42 72.75 L35.81 73.29 L35.15 73.77 L34.45 74.17 L33.7 74.49 L32.92 74.73 L32.13 74.88 L31.32 74.94 L30.5 74.92 L29.7 74.81 L28.91 74.62 L28.15 74.34 L27.42 73.98 L26.74 73.54 L26.1 73.03 L25.53 72.46 L25.02 71.82 L24.58 71.14 L24.22 70.41 L23.94 69.65 L23.75 68.86 L23.64 68.06 L23.62 67.24 L23.68 66.43 L23.83 65.64 L24.07 64.86 L24.39 64.11 L24.79 63.41 L25.27 62.75 L25.81 62.14 L64.7 23.25 L65.33 22.69 L66.01 22.21 L66.75 21.8 L67.53 21.48 L68.33 21.24 L69.16 21.1 L70.0 21.06 L70.84 21.1 L71.67 21.24 L72.48 21.48 L73.26 21.8 L73.99 22.21 L74.68 22.69 L75.31 23.25 L114.2 62.14 L114.72 62.73 L115.18 63.36 L115.58 64.04 L115.9 64.76 L116.14 65.51 L116.3 66.27 L116.38 67.05 L116.38 67.84 L116.3 68.62 L116.14 69.39 L115.9 70.13 L115.58 70.85 L115.18 71.53 L114.72 72.17 L114.2 72.75 L113.61 73.28 L112.98 73.74 L112.3 74.13 L111.58 74.45 L110.84 74.69 L110.07 74.85 L109.29 74.94 L108.5 74.94 L107.72 74.85 L106.95 74.69 L106.21 74.45 L105.49 74.13 L104.81 73.74 L104.17 73.28 L103.59 72.75 L75.31 44.47 L74.72 43.94 L74.09 43.48 L73.41 43.09 L72.69 42.77 L71.94 42.52 L71.18 42.36 L70.4 42.28 L69.61 42.28 L68.83 42.36 L68.06 42.52 L67.32 42.77 L66.6 43.09 L65.92 43.48 L65.28 43.94 L64.7 44.47Z"/></g>
+        <g id="part">
+          <path d="M64.7 44.47 L36.42 72.75 L35.81 73.29 L35.15 73.77 L34.45 74.17 L33.7 74.49 L32.92 74.73 L32.13 74.88 L31.32 74.94 L30.5 74.92 L29.7 74.81 L28.91 74.62 L28.15 74.34 L27.42 73.98 L26.74 73.54 L26.1 73.03 L25.53 72.46 L25.02 71.82 L24.58 71.14 L24.22 70.41 L23.94 69.65 L23.75 68.86 L23.64 68.06 L23.62 67.24 L23.68 66.43 L23.83 65.64 L24.07 64.86 L24.39 64.11 L24.79 63.41 L25.27 62.75 L25.81 62.14 L64.7 23.25 L65.33 22.69 L66.01 22.21 L66.75 21.8 L67.53 21.48 L68.33 21.24 L69.16 21.1 L70.0 21.06 L70.84 21.1 L71.67 21.24 L72.48 21.48 L73.26 21.8 L73.99 22.21 L74.68 22.69 L75.31 23.25 L114.2 62.14 L114.72 62.73 L115.18 63.36 L115.58 64.04 L115.9 64.76 L116.14 65.51 L116.3 66.27 L116.38 67.05 L116.38 67.84 L116.3 68.62 L116.14 69.39 L115.9 70.13 L115.58 70.85 L115.18 71.53 L114.72 72.17 L114.2 72.75 L113.61 73.28 L112.98 73.74 L112.3 74.13 L111.58 74.45 L110.84 74.69 L110.07 74.85 L109.29 74.94 L108.5 74.94 L107.72 74.85 L106.95 74.69 L106.21 74.45 L105.49 74.13 L104.81 73.74 L104.17 73.28 L103.59 72.75 L75.31 44.47 L74.72 43.94 L74.09 43.48 L73.41 43.09 L72.69 42.77 L71.94 42.52 L71.18 42.36 L70.4 42.28 L69.61 42.28 L68.83 42.36 L68.06 42.52 L67.32 42.77 L66.6 43.09 L65.92 43.48 L65.28 43.94 L64.7 44.47Z M101.82 57.55 L78.49 34.21 L78.33 34.07 L78.15 33.94 L77.96 33.84 L77.76 33.75 L77.56 33.69 L77.34 33.65 L77.13 33.63 L76.91 33.63 L76.7 33.66 L76.49 33.72 L76.28 33.79 L76.09 33.89 L75.91 34.0 L75.74 34.14 L75.59 34.29 L75.45 34.46 L75.33 34.64 L75.24 34.84 L75.16 35.04 L75.11 35.25 L75.08 35.46 L75.08 35.68 L75.09 35.9 L75.13 36.11 L75.2 36.32 L75.28 36.52 L75.39 36.7 L75.52 36.88 L75.66 37.04 L99.0 60.38 L99.15 60.52 L99.32 60.64 L99.5 60.74 L99.69 60.83 L99.89 60.89 L100.1 60.94 L100.3 60.96 L100.51 60.96 L100.72 60.94 L100.93 60.89 L101.13 60.83 L101.32 60.74 L101.5 60.64 L101.67 60.52 L101.82 60.38 L101.96 60.22 L102.09 60.05 L102.19 59.87 L102.28 59.68 L102.34 59.48 L102.38 59.27 L102.41 59.07 L102.41 58.86 L102.38 58.65 L102.34 58.44 L102.28 58.24 L102.19 58.05 L102.09 57.87 L101.96 57.7 L101.82 57.55Z M38.18 57.55 L38.04 57.71 L37.91 57.88 L37.81 58.07 L37.72 58.27 L37.66 58.48 L37.62 58.69 L37.6 58.91 L37.6 59.12 L37.63 59.34 L37.69 59.55 L37.76 59.75 L37.86 59.95 L37.97 60.13 L38.11 60.3 L38.26 60.45 L38.43 60.59 L38.61 60.7 L38.81 60.8 L39.01 60.87 L39.22 60.93 L39.44 60.95 L39.65 60.96 L39.87 60.94 L40.08 60.9 L40.29 60.84 L40.49 60.75 L40.68 60.65 L40.85 60.52 L41.01 60.38 L64.35 37.04 L64.49 36.89 L64.61 36.72 L64.71 36.53 L64.8 36.34 L64.86 36.14 L64.91 35.94 L64.93 35.73 L64.93 35.52 L64.91 35.31 L64.86 35.11 L64.8 34.91 L64.71 34.72 L64.61 34.54 L64.49 34.37 L64.35 34.21 L64.19 34.07 L64.02 33.95 L63.84 33.84 L63.65 33.76 L63.45 33.7 L63.25 33.65 L63.04 33.63 L62.83 33.63 L62.62 33.65 L62.42 33.7 L62.22 33.76 L62.02 33.84 L61.84 33.95 L61.67 34.07 L61.52 34.21 L38.18 57.55Z M27.11 67.45 a4.0 4.0 0 1 0 8.0 0 a4.0 4.0 0 1 0 -8.0 0Z M104.89 67.45 a4.0 4.0 0 1 0 8.0 0 a4.0 4.0 0 1 0 -8.0 0Z M66.0 28.56 a4.0 4.0 0 1 0 8.0 0 a4.0 4.0 0 1 0 -8.0 0Z" fill="url(#grain)" fill-rule="evenodd"/>
+        </g>
+        <circle id="bit" r="2" fill="#ffd43b" cx="-10" cy="-10"/>
+      </svg>
+      <div class="readout" aria-hidden="true"><span id="gline">G28</span><button type="button" id="replay" hidden>Cut it again</button></div>
+    </figure>
+  </div>
+</div>
+
+<section id="files">
+  <div class="wrap">
+    <header>
+      <h2>Release files</h2>
+      <p class="lead">Three downloads. The CAD is the whole machine, the firmware is what runs on it, and the tool makes the G-code.</p>
+    </header>
+    <ul class="files">
+      <li>
+        <div class="name">E3CNC_V1.step<small>CAD · 17.2 MB · STEP</small></div>
+        <p>The full machine model, including the PETG Dremel mount and the custom underside power mount. Opens in Fusion 360, FreeCAD, Onshape and most other CAD programs.</p>
+        <a class="btn solid" href="/E3CNC_V1.step" download>Download CAD</a>
+      </li>
+      <li>
+        <div class="name">firmware.bin<small>Marlin build · 127 KB</small></div>
+        <p>The Marlin build flashed on my machine, with heat-reading checks turned off because there is no hotend or heated bed to report. Check that it matches your board before you flash it.</p>
+        <a class="btn solid" href="/firmware.bin" download>Download firmware</a>
+      </li>
+      <li>
+        <div class="name">e3-cnc.html<small>CAM tool · 304 KB · one file</small></div>
+        <p>The whole CAM tool in a single file. Save it and it runs offline in any modern browser, with nothing to install.</p>
+        <a class="btn solid" href="/e3-cnc.html" download>Download CAM tool</a>
+      </li>
+    </ul>
+    <p class="lead" style="margin-top:28px">Source, history and issues are on <a href="https://github.com/jaedenko/E3CNC">GitHub</a>. You can also <a href="https://a360.co/4gewT91">view the model in your browser</a> without downloading it.</p>
+  </div>
+</section>
+
+<section id="machine">
+  <div class="wrap">
+    <header>
+      <h2>The machine</h2>
+      <p class="lead">An Ender 3 frame with the print head swapped for a router. The bed carries a sacrificial spoilboard, and the Z endstop is calibrated to its top surface.</p>
+    </header>
+    <div class="pair">
+      <figure><img src="img/e3cnc-cad-1.png" width="655" height="666" loading="lazy" alt="Fusion 360 render of the converted Ender 3 from the front, with the Dremel mount on the X gantry above a square spoilboard"><figcaption>Front view, Fusion 360</figcaption></figure>
+      <figure><img src="img/e3cnc-cad-2.png" width="687" height="657" loading="lazy" alt="Fusion 360 render of the converted Ender 3 from the back left, showing the Z motor and the printed brackets"><figcaption>Back left, with the Z axis and brackets</figcaption></figure>
+    </div>
+    <dl class="sheet">
+      <dt>Frame</dt><dd>Stock Ender 3 (not the V2)</dd>
+      <dt>Spindle</dt><dd>Dremel 3000, in place of the extruder</dd>
+      <dt>Mounts</dt><dd>Flexible PETG holder for the Dremel, plus a custom underside power mount</dd>
+      <dt>Z reference</dt><dd>Endstop calibrated to the top of the spoilboard, so Z0 is the top of the material</dd>
+      <dt>Bit</dt><dd>3 mm end mill with a 1/8" shank</dd>
+      <dt>Material cut so far</dt><dd>12 mm plywood and MDF</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="cam">
+  <div class="wrap">
+    <div class="cam">
+      <div class="shot"><img src="img/cam-tool.webp" width="1500" height="960" loading="lazy" alt="The E3-CNC tool with the Holder V2 plate loaded on a to-scale bed preview"></div>
+      <div class="text">
+        <h2>The CAM tool</h2>
+        <p class="lead">Drop in a drawing, pick what to cut, and download G-code for a stock Marlin Ender 3. It runs entirely in your browser, so your files never leave your computer.</p>
+        <ol class="steps">
+          <li><span><b>Load a design.</b> SVG or DXF, in millimeters or inches.</span></li>
+          <li><span><b>Choose each shape's job.</b> Outline, pocket, clear-out or on-line, each with its own depth.</span></li>
+          <li><span><b>Set bit and material.</b> Pick a preset and drag the design where you want it on the bed.</span></li>
+          <li><span><b>Download the G-code.</b> Run it from your SD card or over USB.</span></li>
+        </ol>
+        <ul class="can">
+          <li>Bit-compensated toolpaths</li>
+          <li>Holding tabs on through-cuts</li>
+          <li>Ramped laps instead of plunges</li>
+          <li>Slower feed in tight corners</li>
+          <li>Re-cut mode for going deeper</li>
+          <li>Material presets and Dremel dial speeds</li>
+          <li>Zoom, pan, undo and redo</li>
+          <li>Bounds-check framing file</li>
+        </ul>
+        <a class="btn solid" href="/cam">Open the CAM tool</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="ig" aria-label="Instagram">
+  <div class="wrap">
+    <div class="num">30K</div>
+    <p>views on Instagram so far. Watch the machine run, then come back here for the files.</p>
+    <a class="btn" href="https://www.instagram.com/bigguyenterprises/">Watch on Instagram</a>
+  </div>
+</section>
+
+<section id="notes">
+  <div class="wrap">
+    <header>
+      <h2>Before you cut</h2>
+      <p class="lead">What I learned the hard way, so you can skip it.</p>
+    </header>
+    <ul class="notes">
+      <li><h3>Use an end mill, not a drill-style bit</h3><p>A drill-style bit pulls itself into the wood, which causes sudden plunges and smoke. A 3 mm end mill cuts sideways and stays predictable.</p></li>
+      <li><h3>Go slow and shallow</h3><p>I run about 0.5 mm per pass at around 200 mm/min in MDF. The tool limits the removal rate and lowers the pass depth if you ask for too much.</p></li>
+      <li><h3>Expect some flex</h3><p>The PETG mount bends under load. Light passes keep the cut accurate and the motors from stalling.</p></li>
+      <li><h3>Keep the chips out of the cut</h3><p>MDF dust packs into the groove and burns. A vacuum or regular clearing helps a lot.</p></li>
+      <li><h3>Check Z before every job</h3><p>The Marlin soft endstops can stop Z short of a deeper cut. Watch the first pass before you walk away.</p></li>
+      <li><h3>Dry-run first</h3><p>Run the framing file with the bit up to check the design is where you think it is on the bed.</p></li>
+    </ul>
+    <p class="warn"><b>Safety.</b> This is a hobby machine built from a 3D printer, not a commercial CNC controller. Wear eye and ear protection, keep your hands clear while it runs, and never home Z with the bit over your material.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Built by James Japhet at Big Guy Enterprises. Open source.</span>
+    <nav aria-label="Links">
+      <a href="https://github.com/jaedenko/E3CNC">GitHub</a>
+      <a href="https://a360.co/4gewT91">CAD in Fusion 360</a>
+      <a href="https://www.instagram.com/bigguyenterprises/">Instagram</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var svg=document.getElementById('stage'), bit=document.getElementById('bit'), part=document.getElementById('part'),
+      kerf=document.getElementById('kerf'), gl=document.getElementById('gline'), replay=document.getElementById('replay'),
+      holesDark=document.getElementById('holes-dark'), slotsDark=document.getElementById('slots-dark');
+  var paths=[].slice.call(kerf.children);               // holes, slots, outline, in cut order
+  var darks=[].slice.call(holesDark.children).concat([].slice.call(slotsDark.children));
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var LEN=paths.map(function(p){return p.getTotalLength();});
+  var DUR=[1100,1100,1100,1500,1500,2600];             // ms per path
+  var raf=0;
+
+  function reset(){
+    cancelAnimationFrame(raf);
+    paths.forEach(function(p,i){p.style.strokeDasharray=LEN[i];p.style.strokeDashoffset=LEN[i];});
+    darks.forEach(function(d){d.style.opacity=0;});
+    part.classList.remove('lift'); part.style.visibility='hidden'; bit.setAttribute('cx',-10); bit.setAttribute('cy',-10);
+    gl.textContent='G28'; replay.hidden=true;
+  }
+  function finish(){
+    paths.forEach(function(p){p.style.strokeDashoffset=0;});
+    darks.forEach(function(d){d.style.opacity=1;});
+    lift(); bit.setAttribute('cx',-10);
+    gl.textContent='Job complete'; replay.hidden=false;
+  }
+  function lift(){ part.style.visibility='visible'; part.getBoundingClientRect(); part.classList.add('lift'); }
+  function run(){
+    reset();
+    var i=0, t0=null;
+    function step(t){
+      if(t0===null) t0=t;
+      var k=Math.min((t-t0)/DUR[i],1), p=paths[i], d=k*LEN[i], pt=p.getPointAtLength(d);
+      p.style.strokeDashoffset=LEN[i]-d;
+      bit.setAttribute('cx',pt.x); bit.setAttribute('cy',pt.y);
+      gl.innerHTML='G1 <b>X'+pt.x.toFixed(1)+' Y'+(96-pt.y).toFixed(1)+'</b> Z-6 F200';
+      if(k>=1){
+        if(darks[i]) darks[i].style.opacity=1;
+        i++; t0=null;
+        if(i>=paths.length){ lift(); bit.setAttribute('cx',-10); gl.textContent='Job complete'; replay.hidden=false; return; }
+      }
+      raf=requestAnimationFrame(step);
+    }
+    raf=requestAnimationFrame(step);
+  }
+  replay.addEventListener('click',function(){ reduce?finish():run(); });
+  if(reduce){ reset(); finish(); } else { reset(); setTimeout(run,500); }
+})();
+</script>
+</body>
+</html>
