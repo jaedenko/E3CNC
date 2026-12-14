@@ -8,6 +8,8 @@ BIT I USE: End Mill Engraving Milling Cutter 3mm 1/8"Shank
 ## CAD
 Viewable model: https://a360.co/4gewT91
 
+Downloadable CAD: [`E3CNC_V1.step`](https://github.com/jaedenko/E3CNC/raw/main/E3CNC_V1.step) (STEP, opens in Fusion 360, FreeCAD, Onshape, etc.)
+
 ## Firmware
 `firmware.bin` is the Marlin build currently flashed to the machine (heat-reading
 checks disabled, since there's no hotend/bed to report temperatures).
