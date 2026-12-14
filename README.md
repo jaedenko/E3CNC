@@ -40,3 +40,20 @@ client-side in the page.
 This is a hobbyist tool for a converted 3D printer, not a commercial CNC controller. Always dry-run
 new jobs, verify toolpaths before cutting, and never home Z with the bit over material when using
 the spoilboard-calibrated Z mode — home before placing stock, or home over open spoilboard.
+
+## Disclaimer
+E3-CNC is a hobby project. The CAD, firmware and software are shared as is, with no warranty of
+any kind, for information and personal use.
+
+CNC machines can cause injury and damage property. You build, flash and run anything in this
+repository at your own risk. The author is not liable for any injury, damage or loss that results
+from using these files, including cut or ruined material, a damaged machine or a bricked control board.
+
+The G-code the tool generates has not been verified for your machine. Check every toolpath yourself
+and dry-run it with the bit clear of your material before you cut. Confirm the firmware matches your
+board before you flash it, and wear eye and ear protection.
+
+E3-CNC is an independent project and is not affiliated with or endorsed by Creality, Dremel,
+Autodesk, Marlin or Instagram. Product names are trademarks of their owners.
+
+Copyright (c) 2026 James Japhet, Big Guy Enterprises.
