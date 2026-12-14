@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>E3CNC: a stock Ender 3 that cuts plywood</title>
-<meta name="description" content="Release page for E3CNC, an Ender 3 converted into a CNC router with a Dremel. Download the CAD, firmware and the free browser CAM tool.">
-<meta property="og:title" content="E3CNC: a stock Ender 3 that cuts plywood">
+<title>E3-CNC: a stock Ender 3 that cuts plywood</title>
+<meta name="description" content="Release page for E3-CNC, an Ender 3 converted into a CNC router with a Dremel. Download the CAD, firmware and the free browser CAM tool.">
+<meta property="og:title" content="E3-CNC: a stock Ender 3 that cuts plywood">
 <meta property="og:description" content="Download the CAD, firmware and the free browser-based CAM tool.">
 <meta property="og:image" content="img/e3cnc-cad-1.png">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1f3b'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23ffd43b' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -4 52 27'%3E%3Crect x='-3' y='-4' width='52' height='27' rx='4' fill='%230b1f3b'/%3E%3Cg fill='%23ffd43b'%3E%3Cpath d='M1.29 0.17 L0.86 0.94 L0.86 9.26 L0.0 11.15 L0.26 18.44 L0.94 18.78 L14.07 18.61 L14.49 17.84 L14.49 15.52 L14.07 14.75 L7.03 14.58 L6.35 14.32 L5.92 13.46 L6.0 11.84 L6.69 11.15 L13.21 10.89 L13.64 10.12 L13.46 7.29 L12.78 6.86 L6.69 6.78 L5.92 5.32 L6.95 4.2 L15.01 3.95 L15.35 3.26 L15.18 0.43 L14.41 0.0Z'/%3E%3Cpath d='M20.41 0.94 L19.73 1.8 L20.15 4.03 L24.61 4.2 L25.73 5.23 L25.64 6.09 L24.96 6.78 L21.53 6.86 L20.75 7.29 L20.67 10.46 L21.53 11.06 L25.3 11.23 L26.42 12.35 L26.59 13.55 L26.16 14.32 L23.84 15.44 L20.67 15.44 L19.04 14.67 L18.35 14.84 L18.01 15.52 L18.18 18.35 L18.87 18.78 L28.22 18.78 L30.45 17.75 L31.39 16.9 L32.5 14.49 L32.42 11.66 L30.36 9.26 L30.45 8.49 L32.42 6.26 L32.25 2.74 L30.45 1.03 L27.36 0.0 L23.16 0.0Z'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
@@ -38,7 +38,10 @@ p{margin:0}
 /* top bar */
 .bar{position:sticky;top:0;z-index:10;background:rgba(11,31,59,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .bar .wrap{display:flex;align-items:center;gap:20px;height:56px}
-.mark{font-stretch:125%;font-weight:850;text-decoration:none;font-size:1.15rem;margin-right:auto}
+.mark{margin-right:auto;color:var(--text);display:flex}
+.mark svg{height:17px;width:auto;aspect-ratio:100/18.9}
+footer .mark{margin:0}
+footer .mark svg{height:14px}
 .bar nav{display:flex;gap:22px;font-size:.95rem;font-weight:500}
 .bar nav a{text-decoration:none;color:var(--mute)}
 .bar nav a:hover{color:var(--text)}
@@ -69,7 +72,7 @@ figure{margin:0}
 .cut button[hidden]{display:none}
 #bit{filter:drop-shadow(0 0 5px rgba(255,212,59,.9))}
 #part{transition:transform .9s cubic-bezier(.2,.8,.2,1),filter .9s}
-#part.lift{transform:translate(-1.6px,-2px);filter:drop-shadow(2px 3px 2px rgba(40,20,0,.5))}
+#part.lift{transform:translate(-.7px,-1px);filter:drop-shadow(1px 1.6px 1px rgba(40,20,0,.55))}
 
 /* sections */
 section{padding:clamp(56px,8vw,112px) 0;border-top:1px solid var(--line)}
@@ -137,10 +140,11 @@ footer a{text-underline-offset:3px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="0 0 100 18.9"><path d="M1.29 0.17 L0.86 0.94 L0.86 9.26 L0.0 11.15 L0.26 18.44 L0.94 18.78 L14.07 18.61 L14.49 17.84 L14.49 15.52 L14.07 14.75 L7.03 14.58 L6.35 14.32 L5.92 13.46 L6.0 11.84 L6.69 11.15 L13.21 10.89 L13.64 10.12 L13.46 7.29 L12.78 6.86 L6.69 6.78 L5.92 5.32 L6.95 4.2 L15.01 3.95 L15.35 3.26 L15.18 0.43 L14.41 0.0Z"/><path d="M20.41 0.94 L19.73 1.8 L20.15 4.03 L24.61 4.2 L25.73 5.23 L25.64 6.09 L24.96 6.78 L21.53 6.86 L20.75 7.29 L20.67 10.46 L21.53 11.06 L25.3 11.23 L26.42 12.35 L26.59 13.55 L26.16 14.32 L23.84 15.44 L20.67 15.44 L19.04 14.67 L18.35 14.84 L18.01 15.52 L18.18 18.35 L18.87 18.78 L28.22 18.78 L30.45 17.75 L31.39 16.9 L32.5 14.49 L32.42 11.66 L30.36 9.26 L30.45 8.49 L32.42 6.26 L32.25 2.74 L30.45 1.03 L27.36 0.0 L23.16 0.0Z"/><path d="M34.31 11.15 L34.91 12.69 L40.14 12.78 L40.99 12.18 L41.08 10.29 L40.14 9.43 L36.02 9.43 L35.33 9.69Z"/><path d="M48.37 1.03 L44.94 3.52 L42.88 7.72 L42.88 12.78 L43.91 15.01 L46.48 17.67 L48.54 18.7 L57.8 18.61 L58.23 17.84 L58.23 15.61 L57.72 14.75 L55.57 15.44 L53.26 15.44 L50.86 14.32 L49.14 12.69 L48.8 7.8 L50.69 5.4 L52.66 4.37 L58.75 3.95 L59.01 1.46 L55.66 0.0 L52.32 0.0 L50.77 0.77Z"/><path d="M62.78 0.26 L61.75 1.72 L61.92 18.35 L62.69 18.78 L65.01 18.78 L66.55 17.75 L66.81 9.35 L67.32 8.32 L69.21 10.55 L70.58 13.46 L73.93 18.52 L79.5 18.52 L80.53 17.07 L80.53 2.66 L80.87 0.77 L79.67 0.0 L77.1 0.0 L75.64 1.2 L75.47 9.43 L74.96 10.46 L72.3 6.69 L69.98 1.89 L67.75 0.0Z"/><path d="M87.65 1.97 L85.33 4.2 L84.13 6.52 L84.31 14.32 L87.65 17.67 L89.71 18.7 L98.37 18.52 L99.4 17.07 L99.4 15.61 L98.89 14.75 L96.74 15.44 L93.57 15.44 L91.25 14.41 L89.28 11.58 L89.11 9.52 L90.31 6.95 L91.85 5.4 L93.83 4.37 L99.49 4.55 L99.91 3.69 L99.23 1.37 L96.83 0.0 L93.48 0.0 L91.94 0.77 L89.71 0.94Z"/></symbol></svg>
 
 <header class="bar">
   <div class="wrap">
-    <a class="mark" href="#top">E3CNC</a>
+    <a class="mark" href="#top" aria-label="E3-CNC home"><svg viewBox="0 0 100 18.9" fill="currentColor" aria-hidden="true"><use href="#logo"/></svg></a>
     <nav aria-label="Sections">
       <a href="#files">Files</a>
       <a href="#machine">Machine</a>
@@ -162,11 +166,11 @@ footer a{text-underline-offset:3px}
         <a class="btn solid" href="/cam">Open the CAM tool</a>
         <a class="btn ghost" href="#files">Get the files</a>
       </div>
-      <p class="facts">The animation cuts the E3-CNC logo, then the real Holder V2 plate: a chevron with two slots and three holes.</p>
+      <p class="facts">The animation cuts the E3-CNC logo out of plywood, one letter at a time.</p>
     </div>
 
-    <figure class="cut" aria-label="Animation of the machine cutting a chevron-shaped plate with two slots and three holes out of plywood">
-      <svg viewBox="0 0 140 116" id="stage" role="img" aria-hidden="true">
+    <figure class="cut" aria-label="Animation of the machine cutting the E3-CNC logo out of plywood, letter by letter">
+      <svg viewBox="0 0 140 72" id="stage" role="img" aria-hidden="true">
         <defs>
           <pattern id="grain" width="140" height="3.2" patternUnits="userSpaceOnUse">
             <rect width="140" height="3.2" fill="#d9b383"/>
@@ -174,15 +178,9 @@ footer a{text-underline-offset:3px}
             <path d="M0 2.3 C25 2.9 70 1.8 105 2.5 S130 2.2 140 2.4" stroke="#c19863" stroke-width=".25" fill="none"/>
           </pattern>
         </defs>
-        <rect width="140" height="116" fill="url(#grain)"/>
-        <g id="logo-dark" fill="#4a2f17"><path d="M21.29 82.67 L20.86 83.44 L20.86 91.76 L20.0 93.65 L20.26 100.94 L20.94 101.28 L34.07 101.11 L34.49 100.34 L34.49 98.02 L34.07 97.25 L27.03 97.08 L26.35 96.82 L25.92 95.96 L26.0 94.34 L26.69 93.65 L33.21 93.39 L33.64 92.62 L33.46 89.79 L32.78 89.36 L26.69 89.28 L25.92 87.82 L26.95 86.7 L35.01 86.45 L35.35 85.76 L35.18 82.93 L34.41 82.5Z"/><path d="M40.41 83.44 L39.73 84.3 L40.15 86.53 L44.61 86.7 L45.73 87.73 L45.64 88.59 L44.96 89.28 L41.53 89.36 L40.75 89.79 L40.67 92.96 L41.53 93.56 L45.3 93.73 L46.42 94.85 L46.59 96.05 L46.16 96.82 L43.84 97.94 L40.67 97.94 L39.04 97.17 L38.35 97.34 L38.01 98.02 L38.18 100.85 L38.87 101.28 L48.22 101.28 L50.45 100.25 L51.39 99.4 L52.5 96.99 L52.42 94.16 L50.36 91.76 L50.45 90.99 L52.42 88.76 L52.25 85.24 L50.45 83.53 L47.36 82.5 L43.16 82.5Z"/><path d="M54.31 93.65 L54.91 95.19 L60.14 95.28 L60.99 94.68 L61.08 92.79 L60.14 91.93 L56.02 91.93 L55.33 92.19Z"/><path d="M68.37 83.53 L64.94 86.02 L62.88 90.22 L62.88 95.28 L63.91 97.51 L66.48 100.17 L68.54 101.2 L77.8 101.11 L78.23 100.34 L78.23 98.11 L77.72 97.25 L75.57 97.94 L73.26 97.94 L70.86 96.82 L69.14 95.19 L68.8 90.3 L70.69 87.9 L72.66 86.87 L78.75 86.45 L79.01 83.96 L75.66 82.5 L72.32 82.5 L70.77 83.27Z"/><path d="M82.78 82.76 L81.75 84.22 L81.92 100.85 L82.69 101.28 L85.01 101.28 L86.55 100.25 L86.81 91.85 L87.32 90.82 L89.21 93.05 L90.58 95.96 L93.93 101.02 L99.5 101.02 L100.53 99.57 L100.53 85.16 L100.87 83.27 L99.67 82.5 L97.1 82.5 L95.64 83.7 L95.47 91.93 L94.96 92.96 L92.3 89.19 L89.98 84.39 L87.75 82.5Z"/><path d="M107.65 84.47 L105.33 86.7 L104.13 89.02 L104.31 96.82 L107.65 100.17 L109.71 101.2 L118.37 101.02 L119.4 99.57 L119.4 98.11 L118.89 97.25 L116.74 97.94 L113.57 97.94 L111.25 96.91 L109.28 94.08 L109.11 92.02 L110.31 89.45 L111.85 87.9 L113.83 86.87 L119.49 87.05 L119.91 86.19 L119.23 83.87 L116.83 82.5 L113.48 82.5 L111.94 83.27 L109.71 83.44Z"/></g>
-        <g id="lkerf" fill="none" stroke="#4a2f17" stroke-width="1.3" stroke-linejoin="round"><path d="M21.29 82.67 L20.86 83.44 L20.86 91.76 L20.0 93.65 L20.26 100.94 L20.94 101.28 L34.07 101.11 L34.49 100.34 L34.49 98.02 L34.07 97.25 L27.03 97.08 L26.35 96.82 L25.92 95.96 L26.0 94.34 L26.69 93.65 L33.21 93.39 L33.64 92.62 L33.46 89.79 L32.78 89.36 L26.69 89.28 L25.92 87.82 L26.95 86.7 L35.01 86.45 L35.35 85.76 L35.18 82.93 L34.41 82.5Z"/><path d="M40.41 83.44 L39.73 84.3 L40.15 86.53 L44.61 86.7 L45.73 87.73 L45.64 88.59 L44.96 89.28 L41.53 89.36 L40.75 89.79 L40.67 92.96 L41.53 93.56 L45.3 93.73 L46.42 94.85 L46.59 96.05 L46.16 96.82 L43.84 97.94 L40.67 97.94 L39.04 97.17 L38.35 97.34 L38.01 98.02 L38.18 100.85 L38.87 101.28 L48.22 101.28 L50.45 100.25 L51.39 99.4 L52.5 96.99 L52.42 94.16 L50.36 91.76 L50.45 90.99 L52.42 88.76 L52.25 85.24 L50.45 83.53 L47.36 82.5 L43.16 82.5Z"/><path d="M54.31 93.65 L54.91 95.19 L60.14 95.28 L60.99 94.68 L61.08 92.79 L60.14 91.93 L56.02 91.93 L55.33 92.19Z"/><path d="M68.37 83.53 L64.94 86.02 L62.88 90.22 L62.88 95.28 L63.91 97.51 L66.48 100.17 L68.54 101.2 L77.8 101.11 L78.23 100.34 L78.23 98.11 L77.72 97.25 L75.57 97.94 L73.26 97.94 L70.86 96.82 L69.14 95.19 L68.8 90.3 L70.69 87.9 L72.66 86.87 L78.75 86.45 L79.01 83.96 L75.66 82.5 L72.32 82.5 L70.77 83.27Z"/><path d="M82.78 82.76 L81.75 84.22 L81.92 100.85 L82.69 101.28 L85.01 101.28 L86.55 100.25 L86.81 91.85 L87.32 90.82 L89.21 93.05 L90.58 95.96 L93.93 101.02 L99.5 101.02 L100.53 99.57 L100.53 85.16 L100.87 83.27 L99.67 82.5 L97.1 82.5 L95.64 83.7 L95.47 91.93 L94.96 92.96 L92.3 89.19 L89.98 84.39 L87.75 82.5Z"/><path d="M107.65 84.47 L105.33 86.7 L104.13 89.02 L104.31 96.82 L107.65 100.17 L109.71 101.2 L118.37 101.02 L119.4 99.57 L119.4 98.11 L118.89 97.25 L116.74 97.94 L113.57 97.94 L111.25 96.91 L109.28 94.08 L109.11 92.02 L110.31 89.45 L111.85 87.9 L113.83 86.87 L119.49 87.05 L119.91 86.19 L119.23 83.87 L116.83 82.5 L113.48 82.5 L111.94 83.27 L109.71 83.44Z"/></g>
-        <g transform="translate(0,-6)"><g id="holes-dark" fill="#07152a"><circle cx="31.11" cy="67.45" r="4.0"/><circle cx="108.89" cy="67.45" r="4.0"/><circle cx="70.0" cy="28.56" r="4.0"/></g>
-        <g id="slots-dark" fill="#07152a"><path d="M101.82 57.55 L78.49 34.21 L78.33 34.07 L78.15 33.94 L77.96 33.84 L77.76 33.75 L77.56 33.69 L77.34 33.65 L77.13 33.63 L76.91 33.63 L76.7 33.66 L76.49 33.72 L76.28 33.79 L76.09 33.89 L75.91 34.0 L75.74 34.14 L75.59 34.29 L75.45 34.46 L75.33 34.64 L75.24 34.84 L75.16 35.04 L75.11 35.25 L75.08 35.46 L75.08 35.68 L75.09 35.9 L75.13 36.11 L75.2 36.32 L75.28 36.52 L75.39 36.7 L75.52 36.88 L75.66 37.04 L99.0 60.38 L99.15 60.52 L99.32 60.64 L99.5 60.74 L99.69 60.83 L99.89 60.89 L100.1 60.94 L100.3 60.96 L100.51 60.96 L100.72 60.94 L100.93 60.89 L101.13 60.83 L101.32 60.74 L101.5 60.64 L101.67 60.52 L101.82 60.38 L101.96 60.22 L102.09 60.05 L102.19 59.87 L102.28 59.68 L102.34 59.48 L102.38 59.27 L102.41 59.07 L102.41 58.86 L102.38 58.65 L102.34 58.44 L102.28 58.24 L102.19 58.05 L102.09 57.87 L101.96 57.7 L101.82 57.55Z"/><path d="M38.18 57.55 L38.04 57.71 L37.91 57.88 L37.81 58.07 L37.72 58.27 L37.66 58.48 L37.62 58.69 L37.6 58.91 L37.6 59.12 L37.63 59.34 L37.69 59.55 L37.76 59.75 L37.86 59.95 L37.97 60.13 L38.11 60.3 L38.26 60.45 L38.43 60.59 L38.61 60.7 L38.81 60.8 L39.01 60.87 L39.22 60.93 L39.44 60.95 L39.65 60.96 L39.87 60.94 L40.08 60.9 L40.29 60.84 L40.49 60.75 L40.68 60.65 L40.85 60.52 L41.01 60.38 L64.35 37.04 L64.49 36.89 L64.61 36.72 L64.71 36.53 L64.8 36.34 L64.86 36.14 L64.91 35.94 L64.93 35.73 L64.93 35.52 L64.91 35.31 L64.86 35.11 L64.8 34.91 L64.71 34.72 L64.61 34.54 L64.49 34.37 L64.35 34.21 L64.19 34.07 L64.02 33.95 L63.84 33.84 L63.65 33.76 L63.45 33.7 L63.25 33.65 L63.04 33.63 L62.83 33.63 L62.62 33.65 L62.42 33.7 L62.22 33.76 L62.02 33.84 L61.84 33.95 L61.67 34.07 L61.52 34.21 L38.18 57.55Z"/></g>
-        <g id="kerf" fill="none" stroke="#07152a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="31.11" cy="67.45" r="4.0"/><circle cx="108.89" cy="67.45" r="4.0"/><circle cx="70.0" cy="28.56" r="4.0"/><path d="M101.82 57.55 L78.49 34.21 L78.33 34.07 L78.15 33.94 L77.96 33.84 L77.76 33.75 L77.56 33.69 L77.34 33.65 L77.13 33.63 L76.91 33.63 L76.7 33.66 L76.49 33.72 L76.28 33.79 L76.09 33.89 L75.91 34.0 L75.74 34.14 L75.59 34.29 L75.45 34.46 L75.33 34.64 L75.24 34.84 L75.16 35.04 L75.11 35.25 L75.08 35.46 L75.08 35.68 L75.09 35.9 L75.13 36.11 L75.2 36.32 L75.28 36.52 L75.39 36.7 L75.52 36.88 L75.66 37.04 L99.0 60.38 L99.15 60.52 L99.32 60.64 L99.5 60.74 L99.69 60.83 L99.89 60.89 L100.1 60.94 L100.3 60.96 L100.51 60.96 L100.72 60.94 L100.93 60.89 L101.13 60.83 L101.32 60.74 L101.5 60.64 L101.67 60.52 L101.82 60.38 L101.96 60.22 L102.09 60.05 L102.19 59.87 L102.28 59.68 L102.34 59.48 L102.38 59.27 L102.41 59.07 L102.41 58.86 L102.38 58.65 L102.34 58.44 L102.28 58.24 L102.19 58.05 L102.09 57.87 L101.96 57.7 L101.82 57.55Z"/><path d="M38.18 57.55 L38.04 57.71 L37.91 57.88 L37.81 58.07 L37.72 58.27 L37.66 58.48 L37.62 58.69 L37.6 58.91 L37.6 59.12 L37.63 59.34 L37.69 59.55 L37.76 59.75 L37.86 59.95 L37.97 60.13 L38.11 60.3 L38.26 60.45 L38.43 60.59 L38.61 60.7 L38.81 60.8 L39.01 60.87 L39.22 60.93 L39.44 60.95 L39.65 60.96 L39.87 60.94 L40.08 60.9 L40.29 60.84 L40.49 60.75 L40.68 60.65 L40.85 60.52 L41.01 60.38 L64.35 37.04 L64.49 36.89 L64.61 36.72 L64.71 36.53 L64.8 36.34 L64.86 36.14 L64.91 35.94 L64.93 35.73 L64.93 35.52 L64.91 35.31 L64.86 35.11 L64.8 34.91 L64.71 34.72 L64.61 34.54 L64.49 34.37 L64.35 34.21 L64.19 34.07 L64.02 33.95 L63.84 33.84 L63.65 33.76 L63.45 33.7 L63.25 33.65 L63.04 33.63 L62.83 33.63 L62.62 33.65 L62.42 33.7 L62.22 33.76 L62.02 33.84 L61.84 33.95 L61.67 34.07 L61.52 34.21 L38.18 57.55Z"/><path d="M64.7 44.47 L36.42 72.75 L35.81 73.29 L35.15 73.77 L34.45 74.17 L33.7 74.49 L32.92 74.73 L32.13 74.88 L31.32 74.94 L30.5 74.92 L29.7 74.81 L28.91 74.62 L28.15 74.34 L27.42 73.98 L26.74 73.54 L26.1 73.03 L25.53 72.46 L25.02 71.82 L24.58 71.14 L24.22 70.41 L23.94 69.65 L23.75 68.86 L23.64 68.06 L23.62 67.24 L23.68 66.43 L23.83 65.64 L24.07 64.86 L24.39 64.11 L24.79 63.41 L25.27 62.75 L25.81 62.14 L64.7 23.25 L65.33 22.69 L66.01 22.21 L66.75 21.8 L67.53 21.48 L68.33 21.24 L69.16 21.1 L70.0 21.06 L70.84 21.1 L71.67 21.24 L72.48 21.48 L73.26 21.8 L73.99 22.21 L74.68 22.69 L75.31 23.25 L114.2 62.14 L114.72 62.73 L115.18 63.36 L115.58 64.04 L115.9 64.76 L116.14 65.51 L116.3 66.27 L116.38 67.05 L116.38 67.84 L116.3 68.62 L116.14 69.39 L115.9 70.13 L115.58 70.85 L115.18 71.53 L114.72 72.17 L114.2 72.75 L113.61 73.28 L112.98 73.74 L112.3 74.13 L111.58 74.45 L110.84 74.69 L110.07 74.85 L109.29 74.94 L108.5 74.94 L107.72 74.85 L106.95 74.69 L106.21 74.45 L105.49 74.13 L104.81 73.74 L104.17 73.28 L103.59 72.75 L75.31 44.47 L74.72 43.94 L74.09 43.48 L73.41 43.09 L72.69 42.77 L71.94 42.52 L71.18 42.36 L70.4 42.28 L69.61 42.28 L68.83 42.36 L68.06 42.52 L67.32 42.77 L66.6 43.09 L65.92 43.48 L65.28 43.94 L64.7 44.47Z"/></g>
-        <g id="part">
-          <path d="M64.7 44.47 L36.42 72.75 L35.81 73.29 L35.15 73.77 L34.45 74.17 L33.7 74.49 L32.92 74.73 L32.13 74.88 L31.32 74.94 L30.5 74.92 L29.7 74.81 L28.91 74.62 L28.15 74.34 L27.42 73.98 L26.74 73.54 L26.1 73.03 L25.53 72.46 L25.02 71.82 L24.58 71.14 L24.22 70.41 L23.94 69.65 L23.75 68.86 L23.64 68.06 L23.62 67.24 L23.68 66.43 L23.83 65.64 L24.07 64.86 L24.39 64.11 L24.79 63.41 L25.27 62.75 L25.81 62.14 L64.7 23.25 L65.33 22.69 L66.01 22.21 L66.75 21.8 L67.53 21.48 L68.33 21.24 L69.16 21.1 L70.0 21.06 L70.84 21.1 L71.67 21.24 L72.48 21.48 L73.26 21.8 L73.99 22.21 L74.68 22.69 L75.31 23.25 L114.2 62.14 L114.72 62.73 L115.18 63.36 L115.58 64.04 L115.9 64.76 L116.14 65.51 L116.3 66.27 L116.38 67.05 L116.38 67.84 L116.3 68.62 L116.14 69.39 L115.9 70.13 L115.58 70.85 L115.18 71.53 L114.72 72.17 L114.2 72.75 L113.61 73.28 L112.98 73.74 L112.3 74.13 L111.58 74.45 L110.84 74.69 L110.07 74.85 L109.29 74.94 L108.5 74.94 L107.72 74.85 L106.95 74.69 L106.21 74.45 L105.49 74.13 L104.81 73.74 L104.17 73.28 L103.59 72.75 L75.31 44.47 L74.72 43.94 L74.09 43.48 L73.41 43.09 L72.69 42.77 L71.94 42.52 L71.18 42.36 L70.4 42.28 L69.61 42.28 L68.83 42.36 L68.06 42.52 L67.32 42.77 L66.6 43.09 L65.92 43.48 L65.28 43.94 L64.7 44.47Z M101.82 57.55 L78.49 34.21 L78.33 34.07 L78.15 33.94 L77.96 33.84 L77.76 33.75 L77.56 33.69 L77.34 33.65 L77.13 33.63 L76.91 33.63 L76.7 33.66 L76.49 33.72 L76.28 33.79 L76.09 33.89 L75.91 34.0 L75.74 34.14 L75.59 34.29 L75.45 34.46 L75.33 34.64 L75.24 34.84 L75.16 35.04 L75.11 35.25 L75.08 35.46 L75.08 35.68 L75.09 35.9 L75.13 36.11 L75.2 36.32 L75.28 36.52 L75.39 36.7 L75.52 36.88 L75.66 37.04 L99.0 60.38 L99.15 60.52 L99.32 60.64 L99.5 60.74 L99.69 60.83 L99.89 60.89 L100.1 60.94 L100.3 60.96 L100.51 60.96 L100.72 60.94 L100.93 60.89 L101.13 60.83 L101.32 60.74 L101.5 60.64 L101.67 60.52 L101.82 60.38 L101.96 60.22 L102.09 60.05 L102.19 59.87 L102.28 59.68 L102.34 59.48 L102.38 59.27 L102.41 59.07 L102.41 58.86 L102.38 58.65 L102.34 58.44 L102.28 58.24 L102.19 58.05 L102.09 57.87 L101.96 57.7 L101.82 57.55Z M38.18 57.55 L38.04 57.71 L37.91 57.88 L37.81 58.07 L37.72 58.27 L37.66 58.48 L37.62 58.69 L37.6 58.91 L37.6 59.12 L37.63 59.34 L37.69 59.55 L37.76 59.75 L37.86 59.95 L37.97 60.13 L38.11 60.3 L38.26 60.45 L38.43 60.59 L38.61 60.7 L38.81 60.8 L39.01 60.87 L39.22 60.93 L39.44 60.95 L39.65 60.96 L39.87 60.94 L40.08 60.9 L40.29 60.84 L40.49 60.75 L40.68 60.65 L40.85 60.52 L41.01 60.38 L64.35 37.04 L64.49 36.89 L64.61 36.72 L64.71 36.53 L64.8 36.34 L64.86 36.14 L64.91 35.94 L64.93 35.73 L64.93 35.52 L64.91 35.31 L64.86 35.11 L64.8 34.91 L64.71 34.72 L64.61 34.54 L64.49 34.37 L64.35 34.21 L64.19 34.07 L64.02 33.95 L63.84 33.84 L63.65 33.76 L63.45 33.7 L63.25 33.65 L63.04 33.63 L62.83 33.63 L62.62 33.65 L62.42 33.7 L62.22 33.76 L62.02 33.84 L61.84 33.95 L61.67 34.07 L61.52 34.21 L38.18 57.55Z M27.11 67.45 a4.0 4.0 0 1 0 8.0 0 a4.0 4.0 0 1 0 -8.0 0Z M104.89 67.45 a4.0 4.0 0 1 0 8.0 0 a4.0 4.0 0 1 0 -8.0 0Z M66.0 28.56 a4.0 4.0 0 1 0 8.0 0 a4.0 4.0 0 1 0 -8.0 0Z" fill="url(#grain)" fill-rule="evenodd"/>
-        </g></g>
+        <rect width="140" height="72" fill="url(#grain)"/>
+        <g id="kerf" fill="none" stroke="#07152a" stroke-width="2.6" stroke-linejoin="round"><path d="M21.29 26.72 L20.86 27.49 L20.86 35.81 L20.0 37.7 L20.26 44.99 L20.94 45.33 L34.07 45.16 L34.49 44.39 L34.49 42.07 L34.07 41.3 L27.03 41.13 L26.35 40.87 L25.92 40.01 L26.0 38.39 L26.69 37.7 L33.21 37.44 L33.64 36.67 L33.46 33.84 L32.78 33.41 L26.69 33.33 L25.92 31.87 L26.95 30.75 L35.01 30.5 L35.35 29.81 L35.18 26.98 L34.41 26.55Z"/><path d="M40.41 27.49 L39.73 28.35 L40.15 30.58 L44.61 30.75 L45.73 31.78 L45.64 32.64 L44.96 33.33 L41.53 33.41 L40.75 33.84 L40.67 37.01 L41.53 37.61 L45.3 37.78 L46.42 38.9 L46.59 40.1 L46.16 40.87 L43.84 41.99 L40.67 41.99 L39.04 41.22 L38.35 41.39 L38.01 42.07 L38.18 44.9 L38.87 45.33 L48.22 45.33 L50.45 44.3 L51.39 43.45 L52.5 41.04 L52.42 38.21 L50.36 35.81 L50.45 35.04 L52.42 32.81 L52.25 29.29 L50.45 27.58 L47.36 26.55 L43.16 26.55Z"/><path d="M54.31 37.7 L54.91 39.24 L60.14 39.33 L60.99 38.73 L61.08 36.84 L60.14 35.98 L56.02 35.98 L55.33 36.24Z"/><path d="M68.37 27.58 L64.94 30.07 L62.88 34.27 L62.88 39.33 L63.91 41.56 L66.48 44.22 L68.54 45.25 L77.8 45.16 L78.23 44.39 L78.23 42.16 L77.72 41.3 L75.57 41.99 L73.26 41.99 L70.86 40.87 L69.14 39.24 L68.8 34.35 L70.69 31.95 L72.66 30.92 L78.75 30.5 L79.01 28.01 L75.66 26.55 L72.32 26.55 L70.77 27.32Z"/><path d="M82.78 26.81 L81.75 28.27 L81.92 44.9 L82.69 45.33 L85.01 45.33 L86.55 44.3 L86.81 35.9 L87.32 34.87 L89.21 37.1 L90.58 40.01 L93.93 45.07 L99.5 45.07 L100.53 43.62 L100.53 29.21 L100.87 27.32 L99.67 26.55 L97.1 26.55 L95.64 27.75 L95.47 35.98 L94.96 37.01 L92.3 33.24 L89.98 28.44 L87.75 26.55Z"/><path d="M107.65 28.52 L105.33 30.75 L104.13 33.07 L104.31 40.87 L107.65 44.22 L109.71 45.25 L118.37 45.07 L119.4 43.62 L119.4 42.16 L118.89 41.3 L116.74 41.99 L113.57 41.99 L111.25 40.96 L109.28 38.13 L109.11 36.07 L110.31 33.5 L111.85 31.95 L113.83 30.92 L119.49 31.1 L119.91 30.24 L119.23 27.92 L116.83 26.55 L113.48 26.55 L111.94 27.32 L109.71 27.49Z"/></g>
+        <g id="part" fill="url(#grain)"><path d="M21.29 26.72 L20.86 27.49 L20.86 35.81 L20.0 37.7 L20.26 44.99 L20.94 45.33 L34.07 45.16 L34.49 44.39 L34.49 42.07 L34.07 41.3 L27.03 41.13 L26.35 40.87 L25.92 40.01 L26.0 38.39 L26.69 37.7 L33.21 37.44 L33.64 36.67 L33.46 33.84 L32.78 33.41 L26.69 33.33 L25.92 31.87 L26.95 30.75 L35.01 30.5 L35.35 29.81 L35.18 26.98 L34.41 26.55Z"/><path d="M40.41 27.49 L39.73 28.35 L40.15 30.58 L44.61 30.75 L45.73 31.78 L45.64 32.64 L44.96 33.33 L41.53 33.41 L40.75 33.84 L40.67 37.01 L41.53 37.61 L45.3 37.78 L46.42 38.9 L46.59 40.1 L46.16 40.87 L43.84 41.99 L40.67 41.99 L39.04 41.22 L38.35 41.39 L38.01 42.07 L38.18 44.9 L38.87 45.33 L48.22 45.33 L50.45 44.3 L51.39 43.45 L52.5 41.04 L52.42 38.21 L50.36 35.81 L50.45 35.04 L52.42 32.81 L52.25 29.29 L50.45 27.58 L47.36 26.55 L43.16 26.55Z"/><path d="M54.31 37.7 L54.91 39.24 L60.14 39.33 L60.99 38.73 L61.08 36.84 L60.14 35.98 L56.02 35.98 L55.33 36.24Z"/><path d="M68.37 27.58 L64.94 30.07 L62.88 34.27 L62.88 39.33 L63.91 41.56 L66.48 44.22 L68.54 45.25 L77.8 45.16 L78.23 44.39 L78.23 42.16 L77.72 41.3 L75.57 41.99 L73.26 41.99 L70.86 40.87 L69.14 39.24 L68.8 34.35 L70.69 31.95 L72.66 30.92 L78.75 30.5 L79.01 28.01 L75.66 26.55 L72.32 26.55 L70.77 27.32Z"/><path d="M82.78 26.81 L81.75 28.27 L81.92 44.9 L82.69 45.33 L85.01 45.33 L86.55 44.3 L86.81 35.9 L87.32 34.87 L89.21 37.1 L90.58 40.01 L93.93 45.07 L99.5 45.07 L100.53 43.62 L100.53 29.21 L100.87 27.32 L99.67 26.55 L97.1 26.55 L95.64 27.75 L95.47 35.98 L94.96 37.01 L92.3 33.24 L89.98 28.44 L87.75 26.55Z"/><path d="M107.65 28.52 L105.33 30.75 L104.13 33.07 L104.31 40.87 L107.65 44.22 L109.71 45.25 L118.37 45.07 L119.4 43.62 L119.4 42.16 L118.89 41.3 L116.74 41.99 L113.57 41.99 L111.25 40.96 L109.28 38.13 L109.11 36.07 L110.31 33.5 L111.85 31.95 L113.83 30.92 L119.49 31.1 L119.91 30.24 L119.23 27.92 L116.83 26.55 L113.48 26.55 L111.94 27.32 L109.71 27.49Z"/></g>
         <circle id="bit" r="2" fill="#ffd43b" cx="-10" cy="-10"/>
       </svg>
       <div class="readout" aria-hidden="true"><span id="gline">G28</span><button type="button" id="replay" hidden>Cut it again</button></div>
@@ -297,7 +295,7 @@ footer a{text-underline-offset:3px}
 
 <footer>
   <div class="wrap">
-    <span>Built by James Japhet at Big Guy Enterprises. Open source.</span>
+    <span style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><a class="mark" href="#top" aria-label="E3-CNC home"><svg viewBox="0 0 100 18.9" fill="currentColor" aria-hidden="true"><use href="#logo"/></svg></a>Built by James Japhet at Big Guy Enterprises. Open source.</span>
     <nav aria-label="Links">
       <a href="https://github.com/jaedenko/E3CNC">GitHub</a>
       <a href="https://a360.co/4gewT91">CAD in Fusion 360</a>
@@ -309,47 +307,32 @@ footer a{text-underline-offset:3px}
 
 <script>
 (function(){
-  var svg=document.getElementById('stage'), bit=document.getElementById('bit'), part=document.getElementById('part'),
-      kerf=document.getElementById('kerf'), gl=document.getElementById('gline'), replay=document.getElementById('replay'),
-      holesDark=document.getElementById('holes-dark'), slotsDark=document.getElementById('slots-dark');
-  var lk=document.getElementById('lkerf'), ld=document.getElementById('logo-dark');
-  var paths=[].slice.call(lk.children).concat([].slice.call(kerf.children));   // logo letters, holes, slots, outline, in cut order
-  var darks=[].slice.call(ld.children).concat([].slice.call(holesDark.children),[].slice.call(slotsDark.children));
-  var NL=lk.children.length;                            // logo letters come first
-  var DEPTH=function(i){return i<NL?1:6;}, DY=function(i){return i<NL?0:-6;};
+  var bit=document.getElementById('bit'), part=document.getElementById('part'), kerf=document.getElementById('kerf'),
+      gl=document.getElementById('gline'), replay=document.getElementById('replay');
+  var paths=[].slice.call(kerf.children);               // one outline per letter, left to right
   var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   var LEN=paths.map(function(p){return p.getTotalLength();});
-  var DUR=[].slice.call(lk.children).map(function(){return 520;}).concat([1100,1100,1100,1500,1500,2600]);   // ms per path
   var raf=0;
+  function dur(i){return Math.max(450,LEN[i]*13);}      // ms, roughly constant cutting speed
 
   function reset(){
     cancelAnimationFrame(raf);
     paths.forEach(function(p,i){p.style.strokeDasharray=LEN[i];p.style.strokeDashoffset=LEN[i];p.style.opacity=0;});
-    darks.forEach(function(d){d.style.opacity=0;});
-    part.classList.remove('lift'); part.style.visibility='hidden'; bit.setAttribute('cx',-10); bit.setAttribute('cy',-10);
+    part.classList.remove('lift'); bit.setAttribute('cx',-10); bit.setAttribute('cy',-10);
     gl.textContent='G28'; replay.hidden=true;
   }
-  function finish(){
-    paths.forEach(function(p){p.style.strokeDashoffset=0;p.style.opacity=1;});
-    darks.forEach(function(d){d.style.opacity=1;});
-    lift(); bit.setAttribute('cx',-10);
-    gl.textContent='Job complete'; replay.hidden=false;
-  }
-  function lift(){ part.style.visibility='visible'; part.getBoundingClientRect(); part.classList.add('lift'); }
+  function done(){ part.classList.add('lift'); bit.setAttribute('cx',-10); gl.textContent='Job complete'; replay.hidden=false; }
+  function finish(){ paths.forEach(function(p){p.style.strokeDashoffset=0;p.style.opacity=1;}); done(); }
   function run(){
     reset();
     var i=0, t0=null;
     function step(t){
       if(t0===null) t0=t;
-      var k=Math.min((t-t0)/DUR[i],1), p=paths[i], d=k*LEN[i], pt=p.getPointAtLength(d);
+      var k=Math.min((t-t0)/dur(i),1), p=paths[i], d=k*LEN[i], pt=p.getPointAtLength(d);
       p.style.opacity=1; p.style.strokeDashoffset=LEN[i]-d;
-      bit.setAttribute('cx',pt.x); bit.setAttribute('cy',pt.y+DY(i));
-      gl.innerHTML='G1 <b>X'+pt.x.toFixed(1)+' Y'+(116-pt.y-DY(i)).toFixed(1)+'</b> Z-'+DEPTH(i)+' F200';
-      if(k>=1){
-        if(darks[i]) darks[i].style.opacity=1;
-        i++; t0=null;
-        if(i>=paths.length){ lift(); bit.setAttribute('cx',-10); gl.textContent='Job complete'; replay.hidden=false; return; }
-      }
+      bit.setAttribute('cx',pt.x); bit.setAttribute('cy',pt.y);
+      gl.innerHTML='G1 <b>X'+pt.x.toFixed(1)+' Y'+(72-pt.y).toFixed(1)+'</b> Z-6 F200';
+      if(k>=1){ i++; t0=null; if(i>=paths.length){ done(); return; } }
       raf=requestAnimationFrame(step);
     }
     raf=requestAnimationFrame(step);
