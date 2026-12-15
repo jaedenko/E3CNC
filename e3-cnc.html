@@ -140,6 +140,11 @@
     line-height:1;
   }
   .file-chip button:hover{color:var(--danger);}
+  #fileChipHost{display:flex;flex-direction:column;gap:6px;}
+  .file-chip{cursor:pointer;gap:8px;}
+  .file-chip.active{border-color:var(--accent);color:var(--text);}
+  .file-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;}
+  .file-chip.clear{justify-content:center;cursor:pointer;color:var(--text-faint);}
 
   .field{display:flex;flex-direction:column;gap:5px;}
   .field label{
@@ -217,8 +222,8 @@
   #previewPanel{min-height:560px;display:flex;flex-direction:column;}
   .preview-toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;}
   #canvasHost{
-    height:460px;background:var(--bed);border:1px solid var(--screen-line);border-radius:5px;
-    position:relative;overflow:hidden;
+    height:460px;background:var(--bed);outline:1px solid var(--screen-line);outline-offset:-1px;border-radius:5px;
+    position:relative;overflow:hidden;min-width:0;
     cursor:grab;
     user-select:none;-webkit-user-select:none;
     touch-action:none;
@@ -226,7 +231,7 @@
   #previewCanvas{-webkit-user-drag:none;}
   #canvasHost.dragging{cursor:grabbing;}
   #canvasHost.panning{cursor:all-scroll;}
-  #previewCanvas{width:100%;height:100%;display:block;}
+  #previewCanvas{position:absolute;left:0;top:0;display:block;}   /* out of flow, so its pixel size can never stretch the container */
   .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-dim);}
   .legend span{display:flex;align-items:center;gap:6px;}
   .legend i{width:10px;height:10px;border-radius:2px;display:inline-block;}
@@ -325,9 +330,9 @@
         <div class="stack" style="gap:12px;">
           <div class="drop" id="dropZone">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8b969d" stroke-width="1.5"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
-            <div class="t1">Drop an SVG or DXF file, or click to browse</div>
-            <div class="t2">.SVG / .DXF — flat vector shapes only</div>
-            <input type="file" id="fileInput" accept=".svg,.dxf,image/svg+xml">
+            <div class="t1">Drop SVG or DXF files, or click to browse</div>
+            <div class="t2">.SVG / .DXF, flat vector shapes only. Add as many files as you like.</div>
+            <input type="file" id="fileInput" accept=".svg,.dxf,image/svg+xml" multiple>
           </div>
           <div id="fileChipHost"></div>
 
@@ -392,7 +397,7 @@
         </div>
       </div>
       <div id="canvasHost"><canvas id="previewCanvas"></canvas></div>
-      <div class="helptext">Scroll to zoom in/out on the cursor. Right-click (or middle-click) and drag to pan the view — left-drag still moves the design on the bed.</div>
+      <div class="helptext">Scroll to zoom on the cursor (two-finger scroll pans on a trackpad, pinch zooms). Drag the design to move it. Drag empty space, or right-drag, to pan the view. Double-click to reset the view.</div>
       <div class="legend">
         <span><i style="background:var(--accent)"></i>Outline (outside edge)</span>
         <span><i style="background:var(--pocket)"></i>Pocket / hole (inside edge)</span>
@@ -8206,8 +8211,10 @@
   const state = {
     sourceType:null,      // 'svg' | 'dxf'
     rawText:null,
-    shapes:[],             // {id,type,pointsRaw:[{x,y}],closed}
-    bboxRaw:null,
+    parts:[],              // one per imported file: {id,name,sourceType,shapes:[{id,type,pointsRaw,closed}],bbox,widthMM,custom,insUnitsGuessMM,help}
+    activePart:null,       // part id the calibration box edits
+    nextPart:1,
+    shapes:[],bboxRaw:null,
     scale:1,
     insUnitsGuessMM:null,   // for DXF
     shapesLocal:[],         // mm, Y-up, origin at design bbox min (design-local space, NOT bed space)
@@ -8309,35 +8316,80 @@
   dropZone.addEventListener('dragleave', ()=>dropZone.classList.remove('drag'));
   dropZone.addEventListener('drop', e=>{
     e.preventDefault(); dropZone.classList.remove('drag');
-    if(e.dataTransfer.files.length) loadFile(e.dataTransfer.files[0]);
+    if(e.dataTransfer.files.length) loadFiles(Array.from(e.dataTransfer.files));
   });
   fileInput.addEventListener('change', e=>{
-    if(e.target.files.length) loadFile(e.target.files[0]);
+    if(e.target.files.length) loadFiles(Array.from(e.target.files));
+    fileInput.value='';   // so the same file can be added again
   });
 
-  function loadFile(file){
-    const isSVG = /\.svg$/i.test(file.name) || file.type==='image/svg+xml';
-    const isDXF = /\.dxf$/i.test(file.name);
-    if(!isSVG && !isDXF){ alert('Please upload an .svg or .dxf file.'); return; }
-    const reader = new FileReader();
-    reader.onload = e=>{
-      state.rawText = e.target.result;
-      state.sourceType = isSVG ? 'svg' : 'dxf';
-      calibrationCustomized = false;
-      fileChipHost.innerHTML = '';
+  // Every file becomes its own "part". Parts are calibrated separately and laid out side by side on the bed.
+  async function loadFiles(files){
+    const added=[], skipped=[];
+    for(const file of files){
+      const isSVG = /\.svg$/i.test(file.name) || file.type==='image/svg+xml';
+      const isDXF = /\.dxf$/i.test(file.name);
+      if(!isSVG && !isDXF){ skipped.push(file.name); continue; }
+      let text;
+      try{ text = await file.text(); }catch(err){ skipped.push(file.name); continue; }
+      const part = isSVG ? parseSvgPart(text) : parseDxfPart(text);
+      if(!part){ skipped.push(file.name); continue; }
+      part.name = file.name;
+      added.push(part);
+    }
+    if(skipped.length) alert('Could not load: '+skipped.join(', ')+'\nOnly .svg and .dxf files with cuttable shapes are supported.');
+    if(!added.length) return;
+    pushHistory();
+    added.forEach(p=>{
+      p.id = 'p'+(state.nextPart++);
+      p.shapes.forEach(sh=>{ sh.id = p.id+'_'+sh.id; });
+      state.parts.push(p);
+    });
+    state.activePart = added[added.length-1].id;
+    state.picked.clear();
+    applyCalibration(true);
+    resetView();
+  }
+
+  function renderChips(){
+    fileChipHost.innerHTML='';
+    state.parts.forEach(p=>{
       const chip = document.createElement('div');
-      chip.className='file-chip';
-      chip.innerHTML = `<span>${isSVG?'📄':'📐'} ${escapeHtml(file.name)}</span><button title="Remove">✕</button>`;
-      chip.querySelector('button').onclick = resetAll;
+      chip.className='file-chip'+(p.id===state.activePart?' active':'');
+      chip.title='Click to set this file\'s real-world size';
+      chip.innerHTML = `<span>${p.sourceType==='svg'?'📄':'📐'} ${escapeHtml(p.name)}</span><button title="Remove this file">✕</button>`;
+      chip.addEventListener('click', ()=>{ state.activePart=p.id; renderChips(); updateCalibUI(); });
+      chip.querySelector('button').addEventListener('click', ev=>{ ev.stopPropagation(); removePart(p.id); });
       fileChipHost.appendChild(chip);
-      if(isSVG) parseAndLoadSVG(state.rawText);
-      else parseAndLoadDXF(state.rawText);
-    };
-    reader.readAsText(file);
+    });
+    if(state.parts.length>1){
+      const c=document.createElement('div'); c.className='file-chip clear'; c.textContent='Remove all files';
+      c.addEventListener('click', resetAll);
+      fileChipHost.appendChild(c);
+    }
+  }
+  function removePart(id){
+    pushHistory();
+    state.parts = state.parts.filter(p=>p.id!==id);
+    if(state.activePart===id) state.activePart = state.parts.length ? state.parts[state.parts.length-1].id : null;
+    state.picked.clear();
+    if(!state.parts.length){ resetAll(); return; }
+    applyCalibration(true);
+  }
+  function updateCalibUI(){
+    const p = state.parts.find(x=>x.id===state.activePart);
+    const field = document.getElementById('calibField');
+    if(!p){ field.style.display='none'; return; }
+    field.style.display='block';
+    const sc = partScale(p);
+    document.getElementById('calWidth').value = (p.bbox.w*sc).toFixed(p.sourceType==='dxf'?3:2);
+    document.getElementById('calUnit').value = 'mm';
+    document.getElementById('calHelp').textContent = (state.parts.length>1 ? p.name+': ' : '') + p.help;
   }
 
   function resetAll(){
-    state.rawText=null; state.picked.clear(); state.shapes=[]; state.shapesLocal=[]; state.bboxRaw=null;
+    state.parts=[]; state.activePart=null; state.picked.clear(); state.shapes=[]; state.shapesLocal=[]; state.bboxRaw=null;
+    state.designSize={w:0,h:0};
     fileChipHost.innerHTML=''; fileInput.value='';
     document.getElementById('calibField').style.display='none';
     document.getElementById('shapeList').innerHTML = '<div class="empty-note">Load a file to see its shapes here.</div>';
@@ -8353,11 +8405,11 @@
   --------------------------------------------------------- */
   let hiddenHost = null;
 
-  function parseAndLoadSVG(text){
+  function parseSvgPart(text){
     const parser = new DOMParser();
     const doc = parser.parseFromString(text, 'image/svg+xml');
     const errNode = doc.querySelector('parsererror');
-    if(errNode){ alert('Could not parse this SVG file.'); return; }
+    if(errNode){ return null; }
     const svgEl = doc.documentElement;
 
     if(hiddenHost) hiddenHost.remove();
@@ -8386,25 +8438,14 @@
       }catch(err){ console.warn('skip shape', err); }
     });
 
-    if(shapes.length===0){
-      alert('No cuttable shapes found (paths, rects, circles, ellipses, lines, polylines, polygons).');
-      return;
-    }
+    if(shapes.length===0) return null;
 
-    state.shapes = chainOpen(shapes);
-    state.bboxRaw = computeBBox(shapes);
-
-    const calField = document.getElementById('calibField');
-    calField.style.display = 'block';
-    const bb = state.bboxRaw;
-    document.getElementById('calHelp').textContent =
-      `Detected ${shapes.length} shape(s). Raw bounding box: ${bb.w.toFixed(2)} × ${bb.h.toFixed(2)} SVG units.`;
-
-    let guessMM = guessRealWidthMM(importedSvg, bb.w);
-    document.getElementById('calWidth').value = guessMM.toFixed(2);
-    document.getElementById('calUnit').value = 'mm';
-
-    applyCalibration();
+    const bb = computeBBox(shapes);
+    const guessMM = guessRealWidthMM(importedSvg, bb.w);
+    return {
+      sourceType:'svg', shapes:chainOpen(shapes), bbox:bb, widthMM:guessMM, custom:false, insUnitsGuessMM:null,
+      help:`Detected ${shapes.length} shape(s). Raw bounding box: ${bb.w.toFixed(2)} × ${bb.h.toFixed(2)} SVG units.`
+    };
   }
 
   function guessRealWidthMM(svgEl, bboxWidthRaw){
@@ -8486,13 +8527,13 @@
      DXF parsing (basic ASCII DXF: LINE, CIRCLE, ARC, LWPOLYLINE,
      POLYLINE/VERTEX, ELLIPSE). Y is already up, no flip needed.
   --------------------------------------------------------- */
-  function parseAndLoadDXF(text){
+  function parseDxfPart(text){
     let pairs;
     try{ pairs = dxfTokenize(text); }
-    catch(err){ alert('Could not parse this DXF file.'); return; }
+    catch(err){ return null; }
 
     const insUnits = dxfFindHeaderVar(pairs, '$INSUNITS');
-    state.insUnitsGuessMM = dxfUnitsToMM(insUnits);
+    const insUnitsGuessMM = dxfUnitsToMM(insUnits);
 
     const entities = dxfExtractEntities(pairs);
     const shapes = [];
@@ -8504,26 +8545,14 @@
       }catch(err){ console.warn('skip dxf entity', ent.type, err); }
     });
 
-    if(shapes.length===0){
-      alert('No cuttable shapes found in this DXF (supported: LINE, CIRCLE, ARC, LWPOLYLINE, POLYLINE, ELLIPSE). Blocks/inserts and splines are not read in this version — try exploding/flattening in your CAD tool first.');
-      return;
-    }
+    if(shapes.length===0) return null;
 
-    state.shapes = chainOpen(shapes);
-    state.bboxRaw = computeBBox(shapes);
-
-    const calField = document.getElementById('calibField');
-    calField.style.display = 'block';
-    const bb = state.bboxRaw;
+    const bb = computeBBox(shapes);
     const unitNote = insUnits!=null ? ` ($INSUNITS=${insUnits})` : ' (no $INSUNITS found, assuming mm)';
-    document.getElementById('calHelp').textContent =
-      `Detected ${shapes.length} shape(s). Raw bounding box: ${bb.w.toFixed(2)} × ${bb.h.toFixed(2)} DXF units${unitNote}. Using the file's own units exactly — edit the width below only if that's wrong.`;
-
-    const guessMM = bb.w * (state.insUnitsGuessMM||1);
-    document.getElementById('calWidth').value = guessMM.toFixed(3);
-    document.getElementById('calUnit').value = 'mm';
-
-    applyCalibration();
+    return {
+      sourceType:'dxf', shapes:chainOpen(shapes), bbox:bb, widthMM:bb.w*(insUnitsGuessMM||1), custom:false, insUnitsGuessMM,
+      help:`Detected ${shapes.length} shape(s). Raw bounding box: ${bb.w.toFixed(2)} × ${bb.h.toFixed(2)} DXF units${unitNote}. Using the file's own units exactly. Edit the width below only if that's wrong.`
+    };
   }
 
   function dxfTokenize(text){
@@ -8795,59 +8824,66 @@
   /* ---------------------------------------------------------
      Calibration -> local mm coordinates (design space, Y-up)
   --------------------------------------------------------- */
-  let calibrationCustomized = false;
-  document.getElementById('calWidth').addEventListener('input', ()=>{ calibrationCustomized=true; applyCalibration(); });
-  document.getElementById('calUnit').addEventListener('change', ()=>{ calibrationCustomized=true; applyCalibration(); });
+  function activePartObj(){ return state.parts.find(x=>x.id===state.activePart)||null; }
+  function onCalibEdit(){
+    const p = activePartObj(); if(!p) return;
+    const v = parseFloat(document.getElementById('calWidth').value);
+    if(!v || v<=0) return;
+    p.custom = true;
+    p.widthMM = document.getElementById('calUnit').value==='in' ? v*25.4 : v;
+    applyCalibration(false);
+  }
+  document.getElementById('calWidth').addEventListener('input', onCalibEdit);
+  document.getElementById('calUnit').addEventListener('change', onCalibEdit);
 
-  function applyCalibration(){
-    if(!state.shapes.length) return;
-    const bb = state.bboxRaw;
-    if(bb.w<=0) return;
+  function partScale(p){
+    // DXF in its own units unless the person typed a width; everything else scales from the stated width.
+    if(p.sourceType==='dxf' && !p.custom && p.insUnitsGuessMM) return p.insUnitsGuessMM;
+    return p.widthMM / p.bbox.w;
+  }
 
-    if(state.sourceType==='dxf' && !calibrationCustomized && state.insUnitsGuessMM){
-      // Use the DXF's own units exactly — no round-trip through the (rounded) display field,
-      // so the real-world size matches the file precisely.
-      state.scale = state.insUnitsGuessMM;
-    } else {
-      let widthVal = parseFloat(document.getElementById('calWidth').value);
-      if(!widthVal || widthVal<=0) return;
-      const unit = document.getElementById('calUnit').value;
-      const widthMM = unit==='in' ? widthVal*25.4 : widthVal;
-      state.scale = widthMM/bb.w;
-    }
-
-    const isSVG = state.sourceType==='svg';
-    const shapesLocal = state.shapes.map(s=>{
-      const points = s.pointsRaw.map(p=>({
-        x: (p.x - bb.minX) * state.scale,
-        y: isSVG ? (bb.maxY - p.y) * state.scale : (p.y - bb.minY) * state.scale
-      }));
-      const area = Math.abs(shoelaceArea(points));
-      return { id:s.id, type:s.type, points, closed:s.closed, area, selected:true, cutType:null };
-    });
-
-    let largestIdx=-1, largestArea=-1;
-    shapesLocal.forEach((s,i)=>{ if(s.closed && s.area>largestArea){largestArea=s.area; largestIdx=i;} });
-    shapesLocal.forEach((s,i)=>{
-      if(!s.closed){ s.cutType='online'; }
-      else if(i===largestIdx){ s.cutType='outline'; }
-      else { s.cutType='pocket'; }
-    });
-
-    state.shapesLocal = shapesLocal;
-    state.designSize = { w: bb.w*state.scale, h: bb.h*state.scale };
-
-    // default placement: center of bed, or keep existing offset if it still roughly fits
+  // Scales every part to mm and lays the parts out left to right (wrapping to a new row when the bed is full).
+  function applyCalibration(recenter){
+    const parts = state.parts.filter(p=>p.shapes.length && p.bbox && p.bbox.w>0);
+    if(!parts.length){ state.shapesLocal=[]; state.designSize={w:0,h:0}; renderChips(); updateCalibUI(); renderShapeList(); renderCanvas(); updateDRO(); validateReady(); return; }
     const bedW = parseFloat(document.getElementById('pBedW').value)||220;
-    const bedH = parseFloat(document.getElementById('pBedH').value)||220;
-    state.offset.x = Math.max(0, (bedW - state.designSize.w)/2);
-    state.offset.y = Math.max(0, (bedH - state.designSize.h)/2);
+    const GAP = 10;
+    const prev = new Map(state.shapesLocal.map(s=>[s.id,s]));
+    let x=0, y=0, rowH=0, maxW=0, maxH=0;
+    const out = [];
+    parts.forEach(p=>{
+      const sc = partScale(p);
+      if(!sc || !isFinite(sc)) return;
+      const bb = p.bbox, w=bb.w*sc, h=bb.h*sc, isSVG = p.sourceType==='svg';
+      if(x>0 && x+w>bedW){ x=0; y+=rowH+GAP; rowH=0; }
+      const local = p.shapes.map(s=>{
+        const points = s.pointsRaw.map(q=>({
+          x: x + (q.x - bb.minX)*sc,
+          y: y + (isSVG ? (bb.maxY - q.y) : (q.y - bb.minY))*sc
+        }));
+        return { id:s.id, type:s.type, points, closed:s.closed, area:Math.abs(shoelaceArea(points)), selected:true, cutType:null };
+      });
+      let largestIdx=-1, largestArea=-1;
+      local.forEach((s,i)=>{ if(s.closed && s.area>largestArea){largestArea=s.area; largestIdx=i;} });
+      local.forEach((s,i)=>{
+        s.cutType = !s.closed ? 'online' : (i===largestIdx ? 'outline' : 'pocket');
+        const o = prev.get(s.id);       // keep what the person already set on this shape
+        if(o) for(const k in o){ if(k!=='points' && k!=='area') s[k]=o[k]; }
+      });
+      out.push(...local);
+      maxW=Math.max(maxW,x+w); maxH=Math.max(maxH,y+h);
+      x+=w+GAP; rowH=Math.max(rowH,h);
+    });
+    state.shapesLocal = out;
+    state.designSize = { w:maxW, h:maxH };
+    if(recenter){
+      const bedH = parseFloat(document.getElementById('pBedH').value)||220;
+      state.offset.x = Math.max(0, (bedW - maxW)/2);
+      state.offset.y = Math.max(0, (bedH - maxH)/2);
+    }
     syncPosFields();
-
-    renderShapeList();
-    renderCanvas();
-    updateDRO();
-    validateReady();
+    renderChips(); updateCalibUI();
+    renderShapeList(); renderCanvas(); updateDRO(); validateReady();
   }
 
   function shoelaceArea(pts){
@@ -8990,8 +9026,12 @@
     const scale0 = Math.min((rect.width-pad0*2)/bedW, (rect.height-pad0*2)/bedH);
     const pad = Math.max(pad0, Math.max(Math.abs(hx),Math.abs(hy))*scale0 + 30);
     const fitScale = Math.min((rect.width-pad*2)/bedW, (rect.height-pad*2)/bedH);
-    const zoom = state.view.zoom;
-    const scale = fitScale*zoom;
+    const v = state.view;
+    if(!isFinite(v.zoom)||v.zoom<=0) v.zoom=1;
+    if(!isFinite(v.panX)) v.panX=0;
+    if(!isFinite(v.panY)) v.panY=0;
+    const zoom = v.zoom;
+    const scale = Math.max(fitScale,0.01)*zoom;
     const offX = (rect.width - bedW*scale)/2 + state.view.panX;
     const offY = (rect.height - bedH*scale)/2 + state.view.panY;
     return {bedW,bedH,scale,offX,offY};
@@ -9003,7 +9043,8 @@
   function sizeCanvasNow(){
     const host = document.getElementById('canvasHost');
     const canvas = document.getElementById('previewCanvas');
-    const hostRect = host.getBoundingClientRect();
+    const hostRect = { width:host.clientWidth, height:host.clientHeight };   // no border, so this equals getBoundingClientRect()
+    if(hostRect.width<1 || hostRect.height<1) return;
     const dpr = window.devicePixelRatio||1;
     canvas.width = Math.round(hostRect.width*dpr);
     canvas.height = Math.round(hostRect.height*dpr);
@@ -9108,39 +9149,84 @@
   canvasHost.addEventListener('dragstart', e=>e.preventDefault());
 
   canvasHost.addEventListener('contextmenu', e=>e.preventDefault());
+  // Keep at least a strip of the bed on screen so the plate can never be lost off the edge.
+  function clampView(){
+    const rect = canvasHost.getBoundingClientRect();
+    if(rect.width<1 || rect.height<1) return;
+    const t = bedTransform(rect);
+    const bw=t.bedW*t.scale, bh=t.bedH*t.scale;
+    const m = Math.min(100, bw*0.3, bh*0.3, rect.width*0.3, rect.height*0.3);
+    const left=t.offX, right=t.offX+bw, bot=rect.height-t.offY, top=bot-bh;
+    if(right<m) state.view.panX += m-right; else if(left>rect.width-m) state.view.panX -= left-(rect.width-m);
+    // canvas y = height - offY - ..., so raising panY moves the bed UP the screen
+    if(bot<m) state.view.panY -= m-bot; else if(top>rect.height-m) state.view.panY += top-(rect.height-m);
+  }
+  function zoomAt(cx, cy, factor){
+    const rect = canvasHost.getBoundingClientRect();
+    const t0 = bedTransform(rect);
+    const bedPt = canvasToBed(cx, cy, t0, rect);
+    state.view.zoom = Math.max(0.5, Math.min(20, state.view.zoom*factor));
+    const t1 = bedTransform(rect);
+    const after = bedToCanvas(bedPt, t1, rect);
+    state.view.panX += cx-after.x;       // x grows to the right on screen and with panX
+    state.view.panY += after.y-cy;       // y is flipped: panY up = bed up = smaller screen y
+    clampView();
+  }
   canvasHost.addEventListener('wheel', e=>{
     e.preventDefault();
     const rect = canvasHost.getBoundingClientRect();
     const cx = e.clientX-rect.left, cy = e.clientY-rect.top;
-    const t0 = bedTransform(rect);
-    const bedPt = canvasToBed(cx, cy, t0, rect);
-    const factor = Math.exp(-e.deltaY*0.0015);
-    state.view.zoom = Math.max(0.5, Math.min(20, state.view.zoom*factor));
-    const t1 = bedTransform(rect);
-    const after = bedToCanvas(bedPt, t1, rect);
-    state.view.panX += cx-after.x;
-    state.view.panY += cy-after.y;
+    // Trackpad two-finger scroll sends many small, fractional deltas: pan with it.
+    // Pinch (ctrlKey) and a mouse wheel zoom.
+    const lineMode = e.deltaMode!==0;
+    const trackpadScroll = !e.ctrlKey && !lineMode && (e.deltaX!==0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY)<40);
+    if(trackpadScroll){
+      state.view.panX -= e.deltaX;
+      state.view.panY += e.deltaY;
+      clampView();
+    }else{
+      let dy = lineMode ? e.deltaY*16 : e.deltaY;
+      const k = e.ctrlKey ? 0.01 : 0.0015;
+      const factor = Math.max(0.8, Math.min(1.25, Math.exp(-dy*k)));   // one notch never jumps more than 25%
+      zoomAt(cx, cy, factor);
+    }
     renderCanvas();
   }, {passive:false});
-  function resetView(){ state.view.zoom=1; state.view.panX=0; state.view.panY=0; renderCanvas(); }
+  function resetView(){ state.view.zoom=1; state.view.panX=0; state.view.panY=0; state.panning=false; state.dragging=false; canvasHost.classList.remove('panning','dragging'); renderCanvas(); }
+  canvasHost.addEventListener('dblclick', resetView);
+  window.addEventListener('blur', ()=>{ state.panning=false; state.dragging=false; canvasHost.classList.remove('panning','dragging'); });
   const resetViewBtn = document.getElementById('resetViewBtn');
   if(resetViewBtn) resetViewBtn.addEventListener('click', resetView);
 
   let historyPushedThisGesture = false;
+  function startPan(e){
+    state.panning = true;
+    state.panStart = { x:e.clientX, y:e.clientY, panX:state.view.panX, panY:state.view.panY };
+    canvasHost.classList.add('panning');
+  }
   canvasHost.addEventListener('pointerdown', e=>{
     e.preventDefault();
-    canvasHost.setPointerCapture(e.pointerId);
-    if(e.button===1 || e.button===2){ // middle/right drag = pan the view (zoom/scroll only, never moves the design)
-      state.panning = true;
-      state.panStart = { x:e.clientX-state.view.panX, y:e.clientY-state.view.panY };
-      canvasHost.classList.add('panning');
-      return;
-    }
-    if(!state.shapesLocal.length) return;
-    historyPushedThisGesture = false;
+    if(e.button>2) return;
+    // start clean: a missed pointerup must never leave the view stuck in a gesture
+    state.panning=false; state.dragging=false; canvasHost.classList.remove('panning','dragging');
+    try{ canvasHost.setPointerCapture(e.pointerId); }catch(err){}
+    if(e.button===1 || e.button===2){ startPan(e); return; }   // middle/right drag pans the view
     const rect = canvasHost.getBoundingClientRect();
     const t = bedTransform(rect);
     const bedPt = canvasToBed(e.clientX-rect.left, e.clientY-rect.top, t, rect);
+    // Left drag: on the design it moves the design, anywhere else it pans the view.
+    const slack = 8/t.scale;   // 8 px of forgiveness around the design
+    const onDesign = state.shapesLocal.length &&
+      bedPt.x >= state.offset.x-slack && bedPt.x <= state.offset.x+state.designSize.w+slack &&
+      bedPt.y >= state.offset.y-slack && bedPt.y <= state.offset.y+state.designSize.h+slack;
+    if(!onDesign){
+      startPan(e);
+      state.downXY = { x:e.clientX, y:e.clientY };
+      state.clickPan = true;
+      return;
+    }
+    state.clickPan = false;
+    historyPushedThisGesture = false;
     state.downXY = { x:e.clientX, y:e.clientY };
     state.dragging = true;
     state.dragStart = { mx:bedPt.x-state.offset.x, my:bedPt.y-state.offset.y };
@@ -9150,8 +9236,9 @@
   canvasHost.addEventListener('pointermove', e=>{
     if(state.panning){
       e.preventDefault();
-      state.view.panX = e.clientX-state.panStart.x;
-      state.view.panY = e.clientY-state.panStart.y;
+      state.view.panX = state.panStart.panX + (e.clientX-state.panStart.x);
+      state.view.panY = state.panStart.panY - (e.clientY-state.panStart.y);   // screen y is flipped
+      clampView();
       if(dragRAF) cancelAnimationFrame(dragRAF);
       dragRAF = requestAnimationFrame(renderCanvas);
       return;
@@ -9192,7 +9279,9 @@
   const history = { stack:[], redo:[], MAX:50 };
   function snapshotState(){
     return {
-      shapes: JSON.parse(JSON.stringify(state.shapes)),
+      parts: JSON.parse(JSON.stringify(state.parts)),
+      active: state.activePart,
+      designSize: {...state.designSize},
       shapesLocal: JSON.parse(JSON.stringify(state.shapesLocal)),
       offset: {...state.offset}
     };
@@ -9204,10 +9293,14 @@
     history.redo.length = 0;
   }
   function restoreSnapshot(snap){
-    state.shapes = JSON.parse(JSON.stringify(snap.shapes));
+    state.parts = JSON.parse(JSON.stringify(snap.parts));
+    state.activePart = snap.active;
+    state.designSize = {...snap.designSize};
     state.shapesLocal = JSON.parse(JSON.stringify(snap.shapesLocal));
     state.offset = {...snap.offset};
     state.picked.clear();
+    if(!state.parts.length){ document.getElementById('calibField').style.display='none'; }
+    renderChips(); updateCalibUI();
     syncPosFields(); renderShapeList(); renderCanvas(); updateDRO(); validateReady();
   }
   function undo(){
@@ -9225,8 +9318,8 @@
   function deleteShapes(ids){
     if(!ids.size) return;
     pushHistory();
-    // bboxRaw is left alone so the remaining shapes don't shift when an edge shape is removed
-    state.shapes = state.shapes.filter(s=>!ids.has(s.id));
+    // each part's bbox is left alone so the remaining shapes don't shift when an edge shape is removed
+    state.parts.forEach(p=>{ p.shapes = p.shapes.filter(s=>!ids.has(s.id)); });
     state.shapesLocal = state.shapesLocal.filter(s=>!ids.has(s.id));
     state.picked.clear();
     renderShapeList(); renderCanvas(); updateDRO(); validateReady();
@@ -9248,8 +9341,11 @@
   function endDrag(e){
     if(dragRAF){ cancelAnimationFrame(dragRAF); dragRAF=null; }
     if(state.panning){
-      state.panning=false; canvasHost.classList.remove('panning');
+      const wasClick = state.clickPan && e.type==='pointerup' && Math.hypot(e.clientX-state.downXY.x, e.clientY-state.downXY.y)<4;
+      state.panning=false; state.clickPan=false; canvasHost.classList.remove('panning');
       try{ canvasHost.releasePointerCapture(e.pointerId); }catch(err){}
+      if(wasClick) pickAt(e.clientX, e.clientY);     // a plain click on empty space still clears the selection
+      else renderCanvas();                           // draw the final pan position (the pending frame was just cancelled)
       return;
     }
     if(state.dragging){
@@ -9262,6 +9358,8 @@
   }
   canvasHost.addEventListener('pointerup', endDrag);
   canvasHost.addEventListener('pointercancel', endDrag);
+  canvasHost.addEventListener('lostpointercapture', e=>{ if(state.panning||state.dragging) endDrag(e); });
+  if(window.ResizeObserver) new ResizeObserver(()=>{ sizeCanvasNow(); clampView(); renderCanvas(); }).observe(canvasHost);
 
   function syncPosFields(){
     document.getElementById('posX').value = state.offset.x.toFixed(1);
