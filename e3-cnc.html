@@ -8376,14 +8376,17 @@
     if(!state.parts.length){ resetAll(); return; }
     applyCalibration(true);
   }
-  function updateCalibUI(){
+  function updateCalibUI(force){
     const p = state.parts.find(x=>x.id===state.activePart);
     const field = document.getElementById('calibField');
     if(!p){ field.style.display='none'; return; }
     field.style.display='block';
-    const sc = partScale(p);
-    document.getElementById('calWidth').value = (p.bbox.w*sc).toFixed(p.sourceType==='dxf'?3:2);
-    document.getElementById('calUnit').value = 'mm';
+    const box = document.getElementById('calWidth'), unit = document.getElementById('calUnit').value;
+    // never rewrite the box while the person is typing in it, or the caret jumps and digits get lost
+    if(force || document.activeElement!==box){
+      const mm = p.bbox.w*partScale(p);
+      box.value = unit==='in' ? +(mm/25.4).toFixed(4) : +mm.toFixed(3);
+    }
     document.getElementById('calHelp').textContent = (state.parts.length>1 ? p.name+': ' : '') + p.help;
   }
 
@@ -8828,13 +8831,14 @@
   function onCalibEdit(){
     const p = activePartObj(); if(!p) return;
     const v = parseFloat(document.getElementById('calWidth').value);
-    if(!v || v<=0) return;
+    if(!v || v<=0) return;                       // empty or half-typed: leave the box alone
     p.custom = true;
     p.widthMM = document.getElementById('calUnit').value==='in' ? v*25.4 : v;
     applyCalibration(false);
   }
   document.getElementById('calWidth').addEventListener('input', onCalibEdit);
-  document.getElementById('calUnit').addEventListener('change', onCalibEdit);
+  // changing the unit re-expresses the SAME width (80 mm becomes 3.15 in), it does not resize the design
+  document.getElementById('calUnit').addEventListener('change', ()=>updateCalibUI(true));
 
   function partScale(p){
     // DXF in its own units unless the person typed a width; everything else scales from the stated width.
@@ -9149,6 +9153,12 @@
   canvasHost.addEventListener('dragstart', e=>e.preventDefault());
 
   canvasHost.addEventListener('contextmenu', e=>e.preventDefault());
+  // Scrolling over a focused number box must not change its value: drop focus as the wheel turns.
+  document.addEventListener('wheel', e=>{
+    const el = document.activeElement;
+    if(el && el.tagName==='INPUT' && el.type==='number' && el===e.target) el.blur();
+  }, {passive:true});
+
   // Keep at least a strip of the bed on screen so the plate can never be lost off the edge.
   function clampView(){
     const rect = canvasHost.getBoundingClientRect();
@@ -9611,7 +9621,27 @@
   /* ---------------------------------------------------------
      Main G-code generation
   --------------------------------------------------------- */
-  document.getElementById('genBtn').addEventListener('click', generateGcode);
+  document.getElementById('genBtn').addEventListener('click', ()=>{
+    const btn = document.getElementById('genBtn'), label = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Generating…';
+    setTimeout(()=>{
+      try{ generateGcode(); }
+      finally{ btn.textContent = label; validateReady(); }
+    }, 30);
+  });
+
+  // The box only previews the file. A big job is hundreds of thousands of lines, and putting
+  // that much text in a textarea froze the page, so show the top of it and keep the whole
+  // thing in window._lastGcode for Download.
+  const PREVIEW_LINES = 1500;
+  function showGcode(gcode){
+    const box = document.getElementById('gcodeText');
+    let n = 0, idx = -1;
+    for(let i=0;i<PREVIEW_LINES;i++){ idx = gcode.indexOf('\n', idx+1); if(idx<0) break; n++; }
+    if(idx<0){ box.value = gcode; return; }                      // short file: show it all
+    const total = gcode.split('\n').length;
+    box.value = gcode.slice(0, idx) + '\n\n; ... preview only: showing the first '+PREVIEW_LINES.toLocaleString()+' of '+total.toLocaleString()+' lines.\n; Use Download to save the complete file.';
+  }
 
   function generateGcode(){
     const thickness = parseFloat(document.getElementById('pThickness').value);
@@ -9785,7 +9815,7 @@
     lines.push('; Job complete.');
 
     const gcode = lines.join('\n');
-    document.getElementById('gcodeText').value = gcode;
+    showGcode(gcode);
     document.getElementById('gcodeOut').classList.add('show');
 
     const warnBox = document.getElementById('warnBox');
@@ -9861,7 +9891,7 @@
     lines.push('; Frame trace complete — no cutting performed.');
 
     const gcode = lines.join('\n');
-    document.getElementById('gcodeText').value = gcode;
+    showGcode(gcode);
     document.getElementById('gcodeOut').classList.add('show');
     window._lastGcode = gcode;
     window._lastKind = 'framing';
