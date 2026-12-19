@@ -8523,7 +8523,11 @@
     } else { return null; }
 
     if(pts.length<2) return null;
-    return { id:'s'+idx, type:tag, pointsRaw:pts, closed };
+    // Optional hints in the SVG itself: data-cut="outline|pocket|clear|online" data-depth="mm" data-from="mm"
+    const num = k=>{ const v=parseFloat(el.getAttribute('data-'+k)); return v>0 ? v : null; };
+    const cut = el.getAttribute('data-cut');
+    const hint = { cut: ['outline','pocket','clear','online'].includes(cut) ? cut : null, depth:num('depth'), from:num('from') };
+    return { id:'s'+idx, type:tag, pointsRaw:pts, closed, hint };
   }
 
   /* ---------------------------------------------------------
@@ -8871,6 +8875,8 @@
       local.forEach((s,i)=>{ if(s.closed && s.area>largestArea){largestArea=s.area; largestIdx=i;} });
       local.forEach((s,i)=>{
         s.cutType = !s.closed ? 'online' : (i===largestIdx ? 'outline' : 'pocket');
+        const h = p.shapes[i].hint;     // cut type / depth / start depth written into the SVG (see sampleSvgShape)
+        if(h){ if(h.cut && (s.closed || h.cut==='online')) s.cutType=h.cut; if(h.depth) s.depth=h.depth; if(h.from) s.startDepth=h.from; }
         const o = prev.get(s.id);       // keep what the person already set on this shape
         if(o) for(const k in o){ if(k!=='points' && k!=='area') s[k]=o[k]; }
       });
@@ -8923,7 +8929,7 @@
           <option value="online" ${s.cutType==='online'?'selected':''}>On line</option>
         </select>
         <label class="only-new" title="Cut this shape to its own FINAL depth, measured from the top. Leave blank to use the global Cut depth.">depth <input class="sdepth" type="number" step="0.1" min="0.05" value="${s.depth>0?s.depth:''}" placeholder="${document.getElementById('pCutDepth').value}"> mm</label>
-        <label class="only-recut" hidden title="How deep this groove is cut right now. Blank = the global 'Already cut to'. Enter a little LESS than the real depth.">already at <input class="sfrom" type="number" step="0.1" min="0" value="${s.startDepth>0?s.startDepth:''}" placeholder="0"> mm</label>
+        <label class="from-lbl"><span class="fromtxt">start at</span> <input class="sfrom" type="number" step="0.1" min="0" value="${s.startDepth>0?s.startDepth:''}" placeholder="0"> mm</label>
         <label class="only-recut" hidden title="How much deeper to cut this shape than it is now. Blank = the global 'Go deeper by'.">deeper by <input class="sextra" type="number" step="0.1" min="0.05" value="${s.extra>0?s.extra:''}" placeholder="${document.getElementById('pDeeperBy').value}"> mm</label>
         <span class="srem" title="Depth still to cut on this shape (depth minus from)"></span>
         </div>
@@ -8987,6 +8993,7 @@
   function drawTabMarkers(ctx, s, t, rect){
     if(!document.getElementById('pTabs').checked) return;
     if(!s.closed || !s.selected) return;
+    if(s.cutType==='clear') return;   // the G-code never puts tabs on clear-outs, so don't draw any
     const cutDepth = shapeTarget(s, parseFloat(document.getElementById('pThickness').value)||0);
     const thickness = parseFloat(document.getElementById('pThickness').value) || 0;
     if(cutDepth < thickness - 1e-6) return; // partial-depth pocket — no tabs needed
@@ -9422,7 +9429,9 @@
   // New-cut mode: each shape is cut from the top down to `depth` (its own, else the global Cut depth).
   // Re-cut mode:  each shape starts at `already at` (its own, else global) and goes `deeper by` (its own, else global).
   const recutOn = ()=>document.getElementById('pRecut').checked;
-  function shapeFrom(s){ return recutOn() && s.startDepth>0 ? s.startDepth : 0; }
+  // Where this shape starts cutting. Re-cut: the depth the groove is already at. New cut: the depth the material above has
+  // already been cleared to by an earlier shape in the same job (e.g. a cut-out that starts at the floor of a pocket).
+  function shapeFrom(s){ return s.startDepth>0 ? s.startDepth : 0; }
   function shapeTarget(s, th){
     if(recutOn()){
       const e = s.extra>0 ? s.extra : (parseFloat(document.getElementById('pDeeperBy').value)||0);
@@ -9435,6 +9444,11 @@
     const rc = recutOn();
     document.querySelectorAll('.only-new').forEach(el=>el.hidden = rc);
     document.querySelectorAll('.only-recut').forEach(el=>el.hidden = !rc);
+    document.querySelectorAll('.from-lbl').forEach(el=>{
+      el.querySelector('.fromtxt').textContent = rc ? 'already at' : 'start at';
+      el.title = rc ? "How deep this groove is cut right now. Blank = the global 'Already cut to'. Enter a little LESS than the real depth."
+                    : "Start cutting this shape at this depth, skipping the air above it. Use it for a cut that begins on the floor of a pocket an earlier shape clears in the same job. Blank = start at the surface.";
+    });
     updateRemaining(); renderCanvas(); validateReady();
   }
   document.getElementById('pRecut').addEventListener('change', applyMode);
@@ -9457,7 +9471,8 @@
         txt = t>f ? 'cuts '+r2(f)+' → '+r2(t)+' mm  (+'+r2(t-f)+')' : 'nothing to cut (enter a deeper-by amount)';
       } else {
         const d = parseFloat(row.querySelector('.sdepth').value) || gDepth;
-        txt = 'cuts 0 → '+r2(d)+' mm';
+        const f = parseFloat(row.querySelector('.sfrom').value) || 0;
+        txt = 'cuts '+r2(f)+' → '+r2(d)+' mm';
       }
       row.querySelector('.srem').textContent = txt;
     });
@@ -9499,7 +9514,7 @@
     const bedW = parseFloat(document.getElementById('pBedW').value)||220;
     const bedH = parseFloat(document.getElementById('pBedH').value)||220;
     const thicknessV = parseFloat(document.getElementById('pThickness').value)||0;
-    sel.forEach(s=>{ const f=shapeFrom(s), t=shapeTarget(s, thicknessV); if(t<=f+1e-6) msgs.push('A selected shape has nothing to cut — '+(recutOn()?'"deeper by" is 0.':'its depth is 0.')+' It will be skipped.'); });
+    sel.forEach(s=>{ const f=shapeFrom(s), t=shapeTarget(s, thicknessV); if(t<=f+1e-6) msgs.push('A selected shape has nothing to cut — '+(recutOn()?'"deeper by" is 0.':'its depth is 0, or not below its "start at".')+' It will be skipped.'); });
     const outOfBounds = state.shapesLocal.length && (state.offset.x<0 || state.offset.y<0 ||
       (state.offset.x+state.designSize.w)>bedW || (state.offset.y+state.designSize.h)>bedH);
     if(outOfBounds) msgs.push('Design extends outside the bed area — drag it fully inside before generating G-code.');
@@ -9679,7 +9694,7 @@
     passDepths.push(totalDepth);
 
     const bedShapes = getBedShapes();
-    const ordered = bedShapes.slice().sort((a,b)=>{ const rank=t=>t==='outline'?1:0; return rank(a.cutType)-rank(b.cutType); });
+    const ordered = bedShapes.slice().sort((a,b)=>{ const rank=t=>t==='outline'?1:0; return rank(a.cutType)-rank(b.cutType) || shapeFrom(a)-shapeFrom(b); });   // outlines last; a shape that starts deeper runs after the shapes that clear the air above it
 
     const lines = [];
     lines.push('; ===================================================');
@@ -9776,7 +9791,7 @@
       const passesLeft = sPass.filter(dd=>dd > startD + 1e-6);
       if(startD>0 && !passesLeft.length){ lines.push('; Skipped: already at '+fmt(startD)+' mm, which is at or below this shape\'s target depth of '+fmt(sDepth)+' mm.'); warnings.push('A shape was skipped because it is already at its target depth.'); return; }
       if(startD>0){
-        lines.push('; Re-cut: groove assumed already cut to '+fmt(startD)+' mm -- piece and Z zero must not have moved since the first run');
+        lines.push('; Starts at '+fmt(startD)+' mm: everything above that is assumed already cut away (earlier shape or earlier run) -- piece and Z zero must not have moved');
         if(startD>3) lines.push('G0 Z'+fmt(-(startD-3)));
         else lines.push('G0 Z1');
         lines.push('G1 Z'+fmt(-startD)+' F'+fmt(plunge)+' ; plunge speed down to the old floor (should be air)');

@@ -29,6 +29,8 @@ client-side in the page.
   doesn't land on the bed's usable corner
 - Material presets (wood, plastics, MDF, thin aluminum) with matching Dremel 3000 dial guidance
 - Adjustable cut depth independent of material thickness (for shallow pockets/engraving)
+- Per-shape "start at" depth: a cut-out can begin on the floor of a pocket cleared earlier in the same job, so it doesn't spend passes cutting air (shapes that start deeper run after the ones above them)
+- SVG hints: `data-cut` (`outline`/`pocket`/`clear`/`online`), `data-depth` and `data-from` on a shape preset its cut type and depths on import. Example: [`gremlin-tray.svg`](gremlin-tray.svg) (12 mm stock; two stepped pocket clear-outs, the cat face cut through the floor, outline last)
 - Automatic holding tabs on through-cuts, visualized on the preview
 - Standalone framing/bounds-check file export (laser-cutter style)
 - Open DXF entities (separate LINEs/ARCs) are chained into closed loops, so an outline drawn that way cuts as an outline
