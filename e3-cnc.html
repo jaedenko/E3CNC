@@ -439,6 +439,10 @@
             <div class="field"><label>Plunge rate Z (mm/min)</label><input type="number" id="pPlunge" value="150" step="10" min="5"></div>
           </div>
           <div class="row2">
+            <div class="field"><label>Max removal rate (mm³/min) <span class="hint">0 = no limit</span></label><input type="number" id="pMaxMRR" value="600" step="50" min="0"></div>
+            <div class="field"><label>Depth per pass used</label><div id="effPass" class="hint" style="padding-top:8px">--</div></div>
+          </div>
+          <div class="row2">
             <div class="field"><label>Safe Z height (mm) <span class="hint">retract height between moves</span></label><input type="number" id="pSafeZ" value="5" step="0.5" min="1"></div>
             <div class="field"><label>Warm-up dwell (sec)</label><input type="number" id="pWarmup" value="2" step="0.5" min="0"></div>
           </div>
@@ -8269,7 +8273,7 @@
   SETTINGS_FIELDS.forEach(id=>document.getElementById(id).addEventListener('change', saveMachineSettings));
   /* Named presets of the job settings (localStorage). */
   const PRESET_KEY = 'e3cnc_presets_v1';
-  const PRESET_FIELDS = ['pMaterial','pThickness','pCutDepth','pBit','pZRef','pDepthPerPass','pStepover','pOvercut','pFeed','pPlunge','pSafeZ','pWarmup','pTabs','pTabWidth','pTabCount','pAlignPass','pCornerSlow'];
+  const PRESET_FIELDS = ['pMaterial','pThickness','pCutDepth','pBit','pZRef','pDepthPerPass','pMaxMRR','pStepover','pOvercut','pFeed','pPlunge','pSafeZ','pWarmup','pTabs','pTabWidth','pTabCount','pAlignPass','pCornerSlow'];
   const presetSel = document.getElementById('presetSel');
   const readPresets = ()=>{ try{ return JSON.parse(localStorage.getItem(PRESET_KEY))||{}; }catch(e){ return {}; } };
   const writePresets = o=>{ try{ localStorage.setItem(PRESET_KEY, JSON.stringify(o)); }catch(e){ alert('Browser storage is blocked — presets can\'t be saved here.'); } };
@@ -9389,7 +9393,25 @@
   /* ---------------------------------------------------------
      DRO stats
   --------------------------------------------------------- */
+  // Depth per pass actually used. Cutting too much material per minute stalls this machine, so the tool
+  // shrinks the pass when bit x depth x feed goes over the removal-rate limit (0 turns the limit off).
+  function effectivePass(bit, depth, feed, maxMrr){
+    if(!(maxMrr>0) || !(bit>0) || !(feed>0) || bit*depth*feed <= maxMrr) return { depth, limited:false };
+    return { depth: Math.max(0.1, Math.floor(maxMrr/(bit*feed)*20)/20), limited:true };
+  }
+  function updateEffPass(){
+    const el = document.getElementById('effPass'); if(!el) return;
+    const bit = parseFloat(document.getElementById('pBit').value), feed = parseFloat(document.getElementById('pFeed').value);
+    const want = parseFloat(document.getElementById('pDepthPerPass').value)||1, max = parseFloat(document.getElementById('pMaxMRR').value)||0;
+    const r = effectivePass(bit, want, feed, max);
+    if(!r.limited){ el.style.color=''; el.textContent = want+' mm (as set)'; return; }
+    el.style.color = 'var(--danger, #ff6b6b)';
+    el.textContent = r.depth+' mm, cut down from '+want+' mm. At '+feed+' mm/min a feed up to '+Math.floor(max/(bit*want))+' mm/min keeps '+want+' mm, or raise the limit.';
+  }
+  ['pDepthPerPass','pFeed','pBit','pMaxMRR'].forEach(id=>document.getElementById(id).addEventListener('input', ()=>{ updateEffPass(); updateDRO(); }));
+
   function updateDRO(){
+    updateEffPass();
     const sel = state.shapesLocal.filter(s=>s.selected);
     document.getElementById('droShapes').textContent = sel.length;
     let totalLen=0;
@@ -9398,7 +9420,7 @@
 
     const feed = parseFloat(document.getElementById('pFeed').value)||500;
     const thickness = parseFloat(document.getElementById('pThickness').value)||0;
-    const depthPerPass = parseFloat(document.getElementById('pDepthPerPass').value)||1;
+    const depthPerPass = effectivePass(parseFloat(document.getElementById('pBit').value), parseFloat(document.getElementById('pDepthPerPass').value)||1, feed, parseFloat(document.getElementById('pMaxMRR').value)||0).depth;
     const passes = Math.max(1, Math.ceil(thickness/Math.max(0.05,depthPerPass)));
     const cutMinutes = sel.length ? (totalLen*passes)/Math.max(1,feed) : 0;
     const totalMin = cutMinutes*1.15;
@@ -9651,14 +9673,14 @@
     const radius = bit/2;
     let depthPerPass = parseFloat(document.getElementById('pDepthPerPass').value);
     const feed = parseFloat(document.getElementById('pFeed').value);
-    // Removal-rate ceiling for this machine (flexy PETG Dremel mount, stock Ender 3 steppers). Cutting a 3mm
-    // slot at 0.5mm/pass x 200mm/min = 300 mm^3/min was already marginal, so never go above that.
-    const MAX_SLOT_MRR = 300;   // mm^3/min = bit diameter x depth per pass x feed (full-width slot)
+    // Removal rate (bit x depth per pass x feed) is capped by the "Max removal rate" box so a stock Ender 3
+    // with a flexy mount doesn't stall. 0 in that box turns the cap off.
+    const maxMrr = parseFloat(document.getElementById('pMaxMRR').value)||0;
     const mrrWarnings = [];
-    if(bit*depthPerPass*feed > MAX_SLOT_MRR){
-      const capped = Math.max(0.1, Math.floor(MAX_SLOT_MRR/(bit*feed)*20)/20);
-      mrrWarnings.push('Depth per pass reduced from '+depthPerPass+' to '+capped+' mm: '+depthPerPass+' mm x '+feed+' mm/min in a '+bit+' mm slot removes too much material for this machine. Lower the feed rate to allow deeper passes.');
-      depthPerPass = capped;
+    const eff = effectivePass(bit, depthPerPass, feed, maxMrr);
+    if(eff.limited){
+      mrrWarnings.push('Depth per pass reduced from '+depthPerPass+' to '+eff.depth+' mm: '+bit+' mm bit x '+depthPerPass+' mm x '+feed+' mm/min = '+Math.round(bit*depthPerPass*feed)+' mm³/min, over your limit of '+maxMrr+'. Lower the feed to '+Math.floor(maxMrr/(bit*depthPerPass))+' mm/min or less to keep '+depthPerPass+' mm, or raise "Max removal rate" (0 = no limit).');
+      depthPerPass = eff.depth;
     }
     const overcutVal = parseFloat(document.getElementById('pOvercut').value)||0;
     const overcut = isThroughCut ? overcutVal : 0;
