@@ -408,7 +408,7 @@
       <div class="dro">
         <div class="cell"><div class="lbl">Shapes selected</div><div class="val" id="droShapes">0</div></div>
         <div class="cell"><div class="lbl">Cut length</div><div class="val" id="droLength">0 mm</div></div>
-        <div class="cell"><div class="lbl">Est. run time</div><div class="val" id="droTime">--:--</div></div>
+        <div class="cell"><div class="lbl" title="Cutting, rapids, dwells and homing, from the generated G-code. Pauses for you (M0) are not counted.">Est. run time</div><div class="val" id="droTime">--:--</div></div>
       </div>
     </div>
 
@@ -9424,11 +9424,48 @@
     const passes = Math.max(1, Math.ceil(thickness/Math.max(0.05,depthPerPass)));
     const cutMinutes = sel.length ? (totalLen*passes)/Math.max(1,feed) : 0;
     const totalMin = cutMinutes*1.15;
-    if(sel.length===0){ document.getElementById('droTime').textContent='--:--'; }
-    else{
-      const h = Math.floor(totalMin/60), m=Math.round(totalMin%60);
-      document.getElementById('droTime').textContent = (h>0? h+':'+String(m).padStart(2,'0') : m+' min');
+    if(sel.length===0){ document.getElementById('droTime').textContent='--:--'; clearTimeout(estTimer); return; }
+    document.getElementById('droTime').textContent = '~' + fmtDuration(totalMin*60);   // rough figure first
+    scheduleEstimate();                                                                 // then the real one
+  }
+
+  function fmtDuration(sec){
+    const totalMin = Math.max(1, Math.round(sec/60));
+    const h = Math.floor(totalMin/60), m = totalMin%60;
+    return h>0 ? h+' h '+String(m).padStart(2,'0')+' min' : totalMin+' min';
+  }
+
+  // Run time from the real G-code: add up every move at the feed it will actually run at, plus dwells and homing.
+  // Marlin treats G0 like G1 at the last F, and Z can't move faster than the firmware's Z limit.
+  const Z_MAX_MM_S = 5, ACCEL_FUDGE = 1.1, HOMING_SEC = 30;
+  function estimateSeconds(gcode){
+    let x=0,y=0,z=0,f=1500,t=0;
+    for(const raw of gcode.split('\n')){
+      const l = raw.split(';')[0].trim();
+      if(!l) continue;
+      if(/^G[01]\b/.test(l)){
+        let nx=x, ny=y, nz=z, m; const re=/([XYZF])(-?[\d.]+)/g;
+        while((m=re.exec(l))){ const v=parseFloat(m[2]); if(m[1]==='X')nx=v; else if(m[1]==='Y')ny=v; else if(m[1]==='Z')nz=v; else f=v; }
+        const dz=Math.abs(nz-z), dist=Math.hypot(nx-x, ny-y, dz);
+        if(dist>0) t += Math.max(dist/(Math.max(f,1)/60), dz/Z_MAX_MM_S);
+        x=nx; y=ny; z=nz;
+      }else if(/^G4\b/.test(l)){
+        const p=/P(\d+)/.exec(l), sx=/S(\d+)/.exec(l);
+        t += p ? parseFloat(p[1])/1000 : sx ? parseFloat(sx[1]) : 0;
+      }else if(/^G28\b/.test(l)){ t += HOMING_SEC; x=0; y=0; z=0; }
     }
+    return t*ACCEL_FUDGE;
+  }
+  let estTimer = null;
+  function scheduleEstimate(){
+    clearTimeout(estTimer);
+    estTimer = setTimeout(()=>{
+      if(!state.shapesLocal.some(s=>s.selected)) return;
+      try{
+        const sec = estimateSeconds(generateGcode(true));
+        document.getElementById('droTime').textContent = fmtDuration(sec);
+      }catch(err){ /* keep the rough figure */ }
+    }, 400);
   }
   function polylineLength(pts, closed){
     let len=0;
@@ -9665,7 +9702,7 @@
     box.value = gcode.slice(0, idx) + '\n\n; ... preview only: showing the first '+PREVIEW_LINES.toLocaleString()+' of '+total.toLocaleString()+' lines.\n; Use Download to save the complete file.';
   }
 
-  function generateGcode(){
+  function generateGcode(dry){
     const thickness = parseFloat(document.getElementById('pThickness').value);
     const cutDepthInput = parseFloat(document.getElementById('pCutDepth').value);
     const isThroughCut = cutDepthInput >= thickness - 1e-6;
@@ -9837,6 +9874,7 @@
     lines.push('; Job complete.');
 
     const gcode = lines.join('\n');
+    if(dry) return gcode;            // estimate only: build the file, touch nothing on the page
     showGcode(gcode);
     document.getElementById('gcodeOut').classList.add('show');
 
