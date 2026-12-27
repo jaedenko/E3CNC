@@ -82,6 +82,21 @@
   @media (max-width:1150px){
     .grid{grid-template-columns:1fr;}
   }
+  /* Desktop: the page itself never scrolls. Each column scrolls on its own (scrollbars hidden), so wheeling over
+     the settings never moves the build plate, and the plate is always on screen. */
+  @media (min-width:1151px){
+    html,body{height:100%;overflow:hidden;}
+    body{display:flex;flex-direction:column;}
+    .wrap{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;}
+    header{flex:0 0 auto;}
+    .grid{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch;}
+    .grid>.col{
+      min-height:0;overflow-y:auto;overscroll-behavior:contain;
+      padding:2px 2px 18px;                /* room for panel outlines, and so the last panel isn't flush with the edge */
+      scrollbar-width:none;-ms-overflow-style:none;
+    }
+    .grid>.col::-webkit-scrollbar{display:none;width:0;height:0;}
+  }
 
   .panel{
     background:var(--panel);
@@ -313,7 +328,7 @@
   <div class="grid">
 
     <!-- ===================== LEFT COLUMN ===================== -->
-    <div class="stack">
+    <div class="stack col">
 
       <div class="panel">
         <div class="step-label"><span class="step-title">Presets</span></div>
@@ -386,6 +401,7 @@
     </div>
 
     <!-- ===================== CENTER COLUMN ===================== -->
+    <div class="col">
     <div class="panel" id="previewPanel">
       <div class="preview-toolbar">
         <div class="step-label" style="margin:0;"><span class="num">4</span><span class="step-title">Position on Bed — drag to place</span></div>
@@ -411,9 +427,10 @@
         <div class="cell"><div class="lbl" title="Cutting, rapids, dwells and homing, from the generated G-code. Pauses for you (M0) are not counted.">Est. run time</div><div class="val" id="droTime">--:--</div></div>
       </div>
     </div>
+    </div>
 
     <!-- ===================== RIGHT COLUMN ===================== -->
-    <div class="stack">
+    <div class="stack col">
 
       <div class="panel">
         <div class="step-label"><span class="num">5</span><span class="step-title">Machine Setup</span></div>
@@ -8955,7 +8972,12 @@
         renderCanvas(); validateReady();
       });
       row.querySelector('.del').addEventListener('click', ()=>deleteShapes(new Set([s.id])));
-      if(state.picked.has(s.id)) row.style.borderColor = '#ff5c5c';
+      if(state.picked.has(s.id)){ row.style.borderColor='#ff5c5c'; row.style.background='rgba(255,92,92,.14)'; row.style.boxShadow='0 0 0 2px rgba(255,92,92,.55)'; row.dataset.picked='1'; }
+      row.addEventListener('click', e=>{
+        if(e.target.closest('input,select,button,label,textarea')) return;
+        if(!state.picked.delete(s.id)) state.picked.add(s.id);
+        renderShapeList(); renderCanvas();
+      });
       row.addEventListener('mouseenter', ()=>{ state.hoveredId=s.id; renderCanvas(); });
       row.addEventListener('mouseleave', ()=>{ state.hoveredId=null; renderCanvas(); });
       host.appendChild(row);
@@ -9121,12 +9143,20 @@
         if(i===0) ctx.moveTo(cp.x,cp.y); else ctx.lineTo(cp.x,cp.y);
       });
       const highlighted = picked || state.hoveredId===s.id;
+      if(picked){ ctx.save(); ctx.shadowColor='#ff5c5c'; ctx.shadowBlur=12; }
       ctx.strokeStyle = color;
       ctx.lineWidth = highlighted?3:1.6;
       ctx.setLineDash(s.selected? [] : [4,3]);
       ctx.globalAlpha = s.selected?1:0.55;
       ctx.stroke();
       ctx.globalAlpha=1; ctx.setLineDash([]);
+      if(picked){
+        ctx.restore();
+        let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+        s.points.forEach(p=>{ const c=bedToCanvas({x:p.x+state.offset.x,y:p.y+state.offset.y},t,rect); x0=Math.min(x0,c.x);x1=Math.max(x1,c.x);y0=Math.min(y0,c.y);y1=Math.max(y1,c.y); });
+        ctx.save(); ctx.fillStyle='rgba(255,92,92,.12)'; ctx.fillRect(x0-6,y0-6,x1-x0+12,y1-y0+12);
+        ctx.strokeStyle='#ff5c5c'; ctx.lineWidth=1.5; ctx.setLineDash([6,4]); ctx.strokeRect(x0-6,y0-6,x1-x0+12,y1-y0+12); ctx.restore();
+      }
       drawTabMarkers(ctx, s, t, rect);
     });
 
@@ -9287,6 +9317,7 @@
     if(!best) state.picked.clear();
     else if(!state.picked.delete(best.id)) state.picked.add(best.id);
     renderShapeList(); renderCanvas();
+    if(best){ const r=document.querySelector('#shapeList [data-picked="1"]'); if(r) r.scrollIntoView({block:'nearest'}); }
   }
   // Undo/redo: snapshots the design-editing state (shape list, cut types, selection, placement) —
   // not the whole app (loading a new file is its own action, not something you'd want to "undo" back past).
