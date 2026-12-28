@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>E3-CNC — Plate CNC G-code Generator</title>
+<meta name="description" content="E3-CNC — Plate CNC G-code Generator. Turn SVG and DXF drawings into G-code for the E3-CNC, in your browser.">
+<link rel="canonical" href="https://e3cnc.vercel.app/cam">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:title" content="E3-CNC — Plate CNC G-code Generator">
+<meta property="og:description" content="E3-CNC — Plate CNC G-code Generator. Turn SVG and DXF drawings into G-code for the E3-CNC, in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://e3cnc.vercel.app/cam">
+<meta property="og:image" content="https://e3cnc.vercel.app/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <script>try{var t=localStorage.getItem('e3cnc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 <style>
   :root{
@@ -271,7 +281,7 @@
     margin-top:12px;
   }
   .dro .cell{background:var(--recess);padding:10px 12px;}
-  .dro .cell .lbl{font-family:var(--font-mono);font-size:9.5px;color:#6d7981;letter-spacing:1px;text-transform:uppercase;}
+  .dro .cell .lbl{font-family:var(--font-mono);font-size:9.5px;color:#8a969e;letter-spacing:1px;text-transform:uppercase;}
   .dro .cell .val{font-family:var(--font-mono);font-size:17px;color:var(--led);text-shadow:0 0 8px rgba(61,255,122,0.35);margin-top:3px;}
 
   .go-btn{
@@ -434,6 +444,7 @@
   }
   @media (max-width:560px){ .actionbar{flex-wrap:wrap;} .actionbar .go-btn{flex:1;padding:12px 8px;font-size:13px;} }
 </style>
+<style>:root{--text-faint:#8c979f}:root[data-theme="light"]{--text-faint:#566069}</style>
 </head>
 <body>
 <div class="wrap">
@@ -447,7 +458,7 @@
     </div>
     <div class="head-tools">
       <div class="presetrow" title="Presets save material, depth, feeds, tabs and safety options. Bed size and home offset are remembered separately.">
-        <select id="presetSel"><option value="">Presets</option></select>
+        <select id="presetSel" aria-label="Saved presets"><option value="">Presets</option></select>
         <button class="go-btn secondary" id="presetSave">Save</button>
         <button class="go-btn secondary" id="presetDel">Delete</button>
       </div>
@@ -472,7 +483,7 @@
           <div id="fileChipHost"></div>
 
           <div class="field" id="calibField" style="display:none;">
-            <label>Design width, real world <span class="hint">calibrate scale</span></label>
+            <label for="calWidth">Design width, real world <span class="hint">calibrate scale</span></label>
             <div class="row2">
               <input type="number" id="calWidth" step="0.1" min="0.1">
               <select id="calUnit">
@@ -489,20 +500,20 @@
         <div class="step-label"><span class="num">2</span><span class="step-title">Material and bit</span></div>
         <div class="stack" style="gap:12px;">
           <div class="field">
-            <label>Material</label>
-            <select id="pMaterial">
+            <label for="pMaterial">Material</label>
+            <select id="pMaterial" aria-label="Material">
               <option value="">— select a material —</option>
             </select>
           </div>
           <div class="material-note" id="materialNote"></div>
           <div class="row2">
-            <div class="field"><label>Material thickness (mm)</label><input type="number" id="pThickness" value="6" step="0.1" min="0.1"></div>
+            <div class="field"><label for="pThickness">Material thickness (mm)</label><input type="number" id="pThickness" aria-label="Material thickness in mm" value="6" step="0.1" min="0.1"></div>
             <label class="checkline" style="grid-column:1/-1"><input type="checkbox" id="pRecut">Re-cut mode: go deeper on grooves that are already cut</label>
-            <div class="field only-recut" hidden><label>Go deeper by (mm) <span class="hint">extra depth below what's cut now</span></label><input type="number" id="pDeeperBy" value="1" step="0.1" min="0.05"></div>
+            <div class="field only-recut" hidden><label for="pDeeperBy">Go deeper by (mm) <span class="hint">extra depth below what's cut now</span></label><input type="number" id="pDeeperBy" value="1" step="0.1" min="0.05"></div>
           </div>
           <div class="field">
-            <label>Bit <span class="hint">diameter in mm</span></label>
-            <div class="bitrow"><select id="bitSel"></select><input type="number" id="pBit" value="3.175" step="0.05" min="0.1" aria-label="Bit diameter (mm)"></div>
+            <label for="bitSel">Bit <span class="hint">diameter in mm</span></label>
+            <div class="bitrow"><select id="bitSel" aria-label="Bit"></select><input type="number" id="pBit" value="3.175" step="0.05" min="0.1" aria-label="Bit diameter (mm)"></div>
             <div class="libbtns"><button type="button" class="mini" id="bitSave">Save this bit…</button><button type="button" class="mini" id="bitDel">Delete bit</button></div>
           </div>
           <div class="libline"><span id="comboNote"></span><button type="button" class="mini" id="comboSave">Remember feeds for this bit + material</button></div>
@@ -531,8 +542,8 @@
       <div class="preview-toolbar">
         <div class="step-label" style="margin:0;"><span class="step-title">Position on bed</span></div>
         <div class="pos-fields">
-          <span>X</span><input type="number" id="posX" step="0.5">
-          <span>Y</span><input type="number" id="posY" step="0.5">
+          <span>X</span><input type="number" id="posX" aria-label="X position" step="0.5">
+          <span>Y</span><input type="number" id="posY" aria-label="Y position" step="0.5">
           <button id="centerBtn">Center</button>
           <button id="resetViewBtn" type="button">Reset View</button>
         </div>
@@ -561,11 +572,11 @@
         <summary class="step-label"><span class="step-title">Cutting</span></summary>
         <div class="stack" style="gap:12px;">
           <div class="row2">
-            <div class="field"><label>Depth per pass (mm)</label><input type="number" id="pDepthPerPass" value="1" step="0.1" min="0.05"></div>
-            <div class="field"><label>Feed rate XY (mm/min)</label><input type="number" id="pFeed" value="500" step="10" min="10"></div>
-            <div class="field"><label>Plunge rate Z (mm/min)</label><input type="number" id="pPlunge" value="150" step="10" min="5"></div>
-            <div class="field"><label>Pocket stepover (% of bit) <span class="hint">max 50</span></label><input type="number" id="pStepover" value="40" step="5" min="10" max="50"></div>
-            <div class="field"><label>Safety overcut (mm) <span class="hint">into spoilboard</span></label><input type="number" id="pOvercut" value="0.1" step="0.05" min="0"></div>
+            <div class="field"><label for="pDepthPerPass">Depth per pass (mm)</label><input type="number" id="pDepthPerPass" value="1" step="0.1" min="0.05"></div>
+            <div class="field"><label for="pFeed">Feed rate XY (mm/min)</label><input type="number" id="pFeed" value="500" step="10" min="10"></div>
+            <div class="field"><label for="pPlunge">Plunge rate Z (mm/min)</label><input type="number" id="pPlunge" value="150" step="10" min="5"></div>
+            <div class="field"><label for="pStepover">Pocket stepover (% of bit) <span class="hint">max 50</span></label><input type="number" id="pStepover" value="40" step="5" min="10" max="50"></div>
+            <div class="field"><label for="pOvercut">Safety overcut (mm) <span class="hint">into spoilboard</span></label><input type="number" id="pOvercut" value="0.1" step="0.05" min="0"></div>
           </div>
         </div>
       </details>
@@ -575,8 +586,8 @@
         <div class="stack" style="gap:10px;">
           <label class="checkline"><input type="checkbox" id="pTabs" checked>Leave holding tabs on through-cuts</label>
           <div class="row2" id="tabParams">
-            <div class="field"><label>Tab width (mm)</label><input type="number" id="pTabWidth" value="3" step="0.5" min="1"></div>
-            <div class="field"><label>Tabs per shape</label><input type="number" id="pTabCount" value="4" step="1" min="2"></div>
+            <div class="field"><label for="pTabWidth">Tab width (mm)</label><input type="number" id="pTabWidth" value="3" step="0.5" min="1"></div>
+            <div class="field"><label for="pTabCount">Tabs per shape</label><input type="number" id="pTabCount" value="4" step="1" min="2"></div>
           </div>
           <label class="checkline"><input type="checkbox" id="pAlignPass" checked>Also air-trace bbox inside main file (M0 pause)</label>
           <label class="checkline"><input type="checkbox" id="pCornerSlow" checked>Slow down in tight corners</label>
@@ -588,24 +599,24 @@
         <summary class="step-label"><span class="step-title">Machine</span></summary>
         <div class="stack" style="gap:12px;">
           <div class="row2">
-            <div class="field"><label>Bed width (mm)</label><input type="number" id="pBedW" value="220" step="1" min="10"></div>
-            <div class="field"><label>Bed height (mm)</label><input type="number" id="pBedH" value="220" step="1" min="10"></div>
+            <div class="field"><label for="pBedW">Bed width (mm)</label><input type="number" id="pBedW" value="220" step="1" min="10"></div>
+            <div class="field"><label for="pBedH">Bed height (mm)</label><input type="number" id="pBedH" value="220" step="1" min="10"></div>
           </div>
           <div class="field">
-            <label>Z reference</label>
+            <label for="pZRef">Z reference</label>
             <select id="pZRef">
               <option value="spoilboard">Endstop calibrated to spoilboard top (recommended)</option>
               <option value="manual">Manual touch-off each job (no calibration)</option>
             </select>
           </div>
           <div class="row2">
-            <div class="field"><label>Safe Z height (mm)</label><input type="number" id="pSafeZ" value="5" step="0.5" min="1"></div>
-            <div class="field"><label>Warm-up dwell (sec)</label><input type="number" id="pWarmup" value="2" step="0.5" min="0"></div>
+            <div class="field"><label for="pSafeZ">Safe Z height (mm)</label><input type="number" id="pSafeZ" value="5" step="0.5" min="1"></div>
+            <div class="field"><label for="pWarmup">Warm-up dwell (sec)</label><input type="number" id="pWarmup" value="2" step="0.5" min="0"></div>
           </div>
           <div class="helptext">Safe Z is how high the bit lifts above the material before any non-cutting (rapid) move. Tall enough to clear clamps/tabs/warped material, short enough to not waste time — 5mm is a reasonable default for flat plate work.</div>
           <div class="row2">
-            <div class="field"><label>Home offset X (mm)</label><input type="number" id="pHomeOffX" value="32" step="0.5"></div>
-            <div class="field"><label>Home offset Y (mm)</label><input type="number" id="pHomeOffY" value="0" step="0.5"></div>
+            <div class="field"><label for="pHomeOffX">Home offset X (mm)</label><input type="number" id="pHomeOffX" value="32" step="0.5"></div>
+            <div class="field"><label for="pHomeOffY">Home offset Y (mm)</label><input type="number" id="pHomeOffY" value="0" step="0.5"></div>
           </div>
           <div class="helptext">Stock Ender 3s can't physically reach the true bed corner, so G28 homes to a point outside the usable bed. Jog from home to your bed's front-left usable corner and read X/Y off your display to get your machine's exact numbers — the 32/0 default is a rough placeholder, not a measurement of your machine.</div>
           <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -621,7 +632,7 @@
         <div class="gcode-out" id="gcodeOut">
           <textarea id="gcodeText" readonly></textarea>
           <div class="field">
-            <label>File name</label>
+            <label for="fileNameInput">File name</label>
             <div style="display:flex;align-items:center;gap:6px;">
               <input type="text" id="fileNameInput" value="e3-cnc-plate" style="flex:1;">
               <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-faint);">.gcode</span>
@@ -10181,5 +10192,6 @@
 
 })();
 </script>
+<p id="legal" style="margin:0;padding:12px 16px;text-align:center;font:13px/2 system-ui,sans-serif;position:relative"><a href="/privacy.html" style="color:inherit;margin:0 10px">Privacy</a><a href="/terms.html" style="color:inherit;margin:0 10px">Terms</a><a href="mailto:osoazulengineering@gmail.com" style="color:inherit;margin:0 10px">Contact</a></p>
 </body>
 </html>
