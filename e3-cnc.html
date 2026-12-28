@@ -8992,7 +8992,9 @@
       if(state.picked.has(s.id)){ row.style.borderColor='#ff5c5c'; row.style.background='rgba(255,92,92,.14)'; row.style.boxShadow='0 0 0 2px rgba(255,92,92,.55)'; row.dataset.picked='1'; }
       row.addEventListener('click', e=>{
         if(e.target.closest('input,select,button,label,textarea')) return;
-        if(!state.picked.delete(s.id)) state.picked.add(s.id);
+        if(e.ctrlKey||e.metaKey||e.shiftKey){ if(!state.picked.delete(s.id)) state.picked.add(s.id); }
+        else if(state.picked.size===1 && state.picked.has(s.id)) state.picked.clear();
+        else { state.picked.clear(); state.picked.add(s.id); }
         renderShapeList(); renderCanvas();
       });
       row.addEventListener('mouseenter', ()=>{ state.hoveredId=s.id; renderCanvas(); });
@@ -9317,7 +9319,7 @@
     dragRAF = requestAnimationFrame(renderCanvas);
   });
   // Click (no real movement) on a shape's outline toggles it as picked; click on empty space clears picks.
-  function pickAt(clientX, clientY){
+  function pickAt(clientX, clientY, multi){
     const rect = canvasHost.getBoundingClientRect(), t = bedTransform(rect);
     let best=null, bestD=8;   // px
     state.shapesLocal.forEach(s=>{
@@ -9331,8 +9333,10 @@
         if(d<bestD){ bestD=d; best=s; }
       }
     });
-    if(!best) state.picked.clear();
-    else if(!state.picked.delete(best.id)) state.picked.add(best.id);
+    if(!best){ if(!multi) state.picked.clear(); }
+    else if(multi){ if(!state.picked.delete(best.id)) state.picked.add(best.id); }   // Ctrl/Cmd/Shift-click adds or removes
+    else if(state.picked.size===1 && state.picked.has(best.id)) state.picked.clear();  // plain click on the only pick deselects it
+    else { state.picked.clear(); state.picked.add(best.id); }                       // plain click selects just this shape
     renderShapeList(); renderCanvas();
     if(best){ const r=document.querySelector('#shapeList [data-picked="1"]'); if(r) r.scrollIntoView({block:'nearest'}); }
   }
@@ -9406,12 +9410,12 @@
       const wasClick = state.clickPan && e.type==='pointerup' && Math.hypot(e.clientX-state.downXY.x, e.clientY-state.downXY.y)<4;
       state.panning=false; state.clickPan=false; canvasHost.classList.remove('panning');
       try{ canvasHost.releasePointerCapture(e.pointerId); }catch(err){}
-      if(wasClick) pickAt(e.clientX, e.clientY);     // a plain click on empty space still clears the selection
+      if(wasClick) pickAt(e.clientX, e.clientY, e.ctrlKey||e.metaKey||e.shiftKey);     // a plain click on empty space still clears the selection
       else renderCanvas();                           // draw the final pan position (the pending frame was just cancelled)
       return;
     }
     if(state.dragging){
-      if(e.type==='pointerup' && Math.hypot(e.clientX-state.downXY.x, e.clientY-state.downXY.y)<4) pickAt(e.clientX, e.clientY);
+      if(e.type==='pointerup' && Math.hypot(e.clientX-state.downXY.x, e.clientY-state.downXY.y)<4) pickAt(e.clientX, e.clientY, e.ctrlKey||e.metaKey||e.shiftKey);
       state.dragging=false; canvasHost.classList.remove('dragging');
       try{ canvasHost.releasePointerCapture(e.pointerId); }catch(err){}
       validateReady();
