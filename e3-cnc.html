@@ -85,6 +85,11 @@
   /* Desktop: the page itself never scrolls. Each column scrolls on its own (scrollbars hidden), so wheeling over
      the settings never moves the build plate, and the plate is always on screen. */
   @media (min-width:1151px){
+    body{padding:10px 14px 6px;}
+    .wrap{max-width:2200px !important;}
+    .grid{grid-template-columns:minmax(320px,380px) minmax(0,1fr) minmax(320px,380px) !important;}
+    header{padding:0 4px 8px !important;margin-bottom:10px !important;}
+    footer{margin-top:6px !important;padding:6px 4px !important;}
     html,body{height:100%;overflow:hidden;}
     body{display:flex;flex-direction:column;}
     .wrap{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;}
@@ -300,10 +305,22 @@
   }
   .dl-btn:hover{background:var(--accent-glow);}
 
+  select{color-scheme:dark;background-color:var(--input-bg);color:var(--text);border:1px solid var(--line);border-radius:4px;
+    font-family:var(--font-mono);font-size:12px;padding:8px 26px 8px 8px;outline:none;min-width:0;cursor:pointer;text-overflow:ellipsis;
+    appearance:none;-webkit-appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b98a9' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 9px center;}
+  select:focus{border-color:var(--accent);}
+  select option{background:#161b22;color:var(--text);}
+  .presetrow{display:flex;gap:6px;align-items:stretch;}
+  .presetrow select{flex:1 1 0;}
+  .presetrow .go-btn{flex:0 0 auto;width:auto;margin:0;padding:0 12px;font-size:12px;}
   footer{
     margin-top:26px;padding:14px 4px;border-top:1px solid var(--line);
     font-family:var(--font-mono);font-size:10.5px;color:var(--text-faint);line-height:1.6;
   }
+  footer summary{cursor:pointer;list-style:none;}footer summary::-webkit-details-marker{display:none;}
+  footer details[open]{max-height:30vh;overflow:auto;}
   ::-webkit-scrollbar{width:8px;height:8px;}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
   ::-webkit-scrollbar-track{background:transparent;}
@@ -332,10 +349,10 @@
 
       <div class="panel">
         <div class="step-label"><span class="step-title">Presets</span></div>
-        <div style="display:flex;gap:8px;">
-          <select id="presetSel" style="flex:1;"><option value="">— saved presets —</option></select>
-          <button class="go-btn secondary" id="presetSave" style="flex:0 0 auto;width:auto;margin:0;">Save</button>
-          <button class="go-btn secondary" id="presetDel" style="flex:0 0 auto;width:auto;margin:0;">Delete</button>
+        <div class="presetrow">
+          <select id="presetSel"><option value="">— presets —</option></select>
+          <button class="go-btn secondary" id="presetSave">Save</button>
+          <button class="go-btn secondary" id="presetDel">Delete</button>
         </div>
         <div class="helptext">Saves material, depth, feeds, tabs &amp; safety options. Bed size / home offset are already remembered separately.</div>
       </div>
@@ -511,14 +528,14 @@
     </div>
   </div>
 
-  <footer>
+  <footer><details><summary>Safety notice — runs in your browser, nothing is uploaded. Click to read.</summary>
     RUNS ENTIRELY IN YOUR BROWSER — no files are uploaded anywhere. If using the spoilboard Z reference, always home Z
     with the bit clear of material (home before placing stock, or home over open spoilboard) — the endstop is a fixed
     frame position, not a touch probe, and will drive down through anything in its path. Always dry/air run a new job
     first. Bit compensation assumes a straight single/two-flute end mill; V-bits and engraving bits are not compensated
     for. Material presets are reasonable starting points, not guarantees — verify feeds/speeds on scrap, especially for
     aluminum on this class of machine.
-  </footer>
+  </details></footer>
 </div>
 
 <script>
