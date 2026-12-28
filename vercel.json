@@ -1,4 +1,10 @@
 {
+  "rewrites": [
+    {
+      "source": "/cam",
+      "destination": "/e3-cnc.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
