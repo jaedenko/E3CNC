@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>E3-CNC — Plate CNC G-code Generator</title>
+<script>try{var t=localStorage.getItem('e3cnc_theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>
 <style>
   :root{
     --bg:#14171a;
@@ -324,6 +325,114 @@
   ::-webkit-scrollbar{width:8px;height:8px;}
   ::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
   ::-webkit-scrollbar-track{background:transparent;}
+
+  /* ===================== UI refresh ===================== */
+  :root[data-theme=light]{
+    --bg:#eef1f4;--panel:#ffffff;--panel-alt:#f3f5f7;--input-bg:#ffffff;--line:#d3d9df;--line-soft:#e4e8ec;--screen-line:#2b333c;
+    --text:#182026;--text-dim:#49565f;--text-faint:#77838c;--accent:#2f6fe0;--accent-2:#2f6fe0;--accent-glow:rgba(47,111,224,.10);
+    --pocket:#0f9f93;--online:#b98a00;--excluded:#8a949b;--danger:#d6303a;
+  }
+  :root[data-theme=light] body{background:var(--bg);}
+  :root[data-theme=light] select{color-scheme:light;}
+  :root[data-theme=light] select option{background:#fff;color:#182026;}
+  :root[data-theme=light] .warn-box{color:#a3232b;background:rgba(214,48,58,.08);}
+  :root[data-theme=light] .go-btn:disabled{background:#dfe4e8;}
+  body{background:var(--bg);}
+  :root:not([data-theme=light]) body{background:radial-gradient(circle at 1px 1px, rgba(255,255,255,0.03) 1px, transparent 0) 0 0/22px 22px, var(--bg);}
+
+  .panel{border-radius:10px;padding:16px;border-color:var(--line-soft);box-shadow:0 1px 2px rgba(0,0,0,.18);}
+  .panel::before,.panel::after{display:none;}
+  .grid{gap:14px;}
+  .stack{gap:14px;}
+  .step-label{font-family:var(--font-body);letter-spacing:0;margin-bottom:12px;}
+  .step-title{font-family:var(--font-body);text-transform:none;font-size:15px;font-weight:650;letter-spacing:0;}
+  .step-label .num{border-color:var(--line);color:var(--text-dim);width:20px;height:20px;font-family:var(--font-body);font-weight:600;}
+  .panel.next{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow);}
+  .panel.next .step-label .num{background:var(--accent);border-color:var(--accent);color:#fff;}
+
+  .field label{font-family:var(--font-body);font-size:12px;letter-spacing:0;text-transform:none;color:var(--text-dim);gap:8px;}
+  .field label .hint{font-style:normal;color:var(--text-faint);}
+  .checkline{font-family:var(--font-body);font-size:13px;}
+  .field input[type=number],.field input[type=text]{border-radius:6px;}
+  select{border-radius:6px;}
+  .helptext,.note-small{font-size:12px;color:var(--text-faint);line-height:1.5;}
+  .helptext{border-left:2px solid var(--line);padding-left:9px;}
+  details.more{margin-top:10px;}
+  details.more>summary{cursor:pointer;font-size:12px;color:var(--text-faint);list-style:none;display:inline-flex;gap:6px;align-items:center;}
+  details.more>summary::-webkit-details-marker{display:none;}
+  details.more>summary::before{content:"i";width:15px;height:15px;border:1px solid var(--line);border-radius:50%;font-size:10px;font-style:italic;display:inline-flex;align-items:center;justify-content:center;}
+  details.more>summary:hover{color:var(--accent);}
+  details.more[open]>summary{margin-bottom:8px;}
+
+  /* collapsible settings */
+  details.fold>summary{list-style:none;cursor:pointer;margin-bottom:0;justify-content:space-between;}
+  details.fold>summary::-webkit-details-marker{display:none;}
+  details.fold>summary::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--text-faint);border-bottom:1.5px solid var(--text-faint);transform:rotate(-45deg);transition:transform .15s;margin-right:3px;}
+  details.fold[open]>summary::after{transform:rotate(45deg);}
+  details.fold[open]>summary{margin-bottom:12px;}
+
+  /* header */
+  header{padding:0 4px 12px;margin-bottom:14px;border-bottom:1px solid var(--line);}
+  .brand h1{font-size:24px;}
+  .brand .tag{font-family:var(--font-body);font-size:12px;letter-spacing:0;color:var(--text-faint);}
+  .head-tools{display:flex;gap:8px;align-items:stretch;}
+  .head-tools .presetrow{width:300px;}
+  .head-tools .go-btn{padding:0 12px;font-size:12px;}
+  .icon-btn{background:var(--panel);border:1px solid var(--line);color:var(--text-dim);border-radius:6px;width:36px;cursor:pointer;font-size:16px;}
+  .icon-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+  /* buttons */
+  .go-btn{font-family:var(--font-body);font-weight:650;font-size:14px;letter-spacing:0;text-transform:none;border-radius:8px;}
+  .go-btn.secondary{margin-top:0;}
+  .go-btn.secondary:disabled{opacity:.45;color:var(--text-faint);border-color:var(--line);background:var(--panel-alt);}
+  .dl-btn{font-family:var(--font-body);font-size:13px;letter-spacing:0;text-transform:none;border-radius:8px;}
+  .mini{background:transparent;border:1px solid var(--line);color:var(--text-dim);border-radius:6px;padding:5px 9px;font-size:12px;font-family:var(--font-body);cursor:pointer;}
+  .mini:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+  .mini:disabled{opacity:.4;cursor:not-allowed;}
+
+  /* library */
+  .bitrow{display:grid;grid-template-columns:1fr 88px;gap:8px;}
+  .bitrow input{background:var(--input-bg);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:8px 9px;font-family:var(--font-mono);font-size:13px;outline:none;width:100%;}
+  .libbtns{display:flex;gap:6px;margin-top:6px;}
+  .libline{display:flex;flex-direction:column;gap:7px;align-items:flex-start;font-size:12px;color:var(--text-dim);}
+  .libline .ok{color:var(--led);}
+  :root[data-theme=light] .libline .ok{color:#14803f;}
+
+  /* shapes */
+  .shape-row{border-left:3px solid var(--line);border-radius:8px;}
+  .shape-row .nm{font-weight:600;}
+  .shape-opts label{font-family:var(--font-body);}
+
+  /* plate */
+  .preview-toolbar{margin-bottom:8px;}
+  .pos-fields{font-family:var(--font-body);}
+  .dro{margin:0 0 10px;border-radius:8px;}
+  .dro .cell{padding:7px 12px;display:flex;align-items:baseline;gap:10px;justify-content:space-between;}
+  .dro .cell .lbl{font-family:var(--font-body);letter-spacing:0;text-transform:none;font-size:11.5px;}
+  .dro .cell .val{font-size:15px;margin-top:0;}
+  #canvasHost{border-radius:8px;}
+  .legend i{box-shadow:inset 0 0 0 1px rgba(128,128,128,.55);}
+  .actionbar .go-btn{white-space:nowrap;}
+  .legend{font-family:var(--font-body);font-size:11.5px;gap:14px;}
+
+  /* bottom action bar */
+  .actionbar{display:flex;gap:10px;align-items:stretch;padding:10px 0 0;position:sticky;bottom:0;z-index:5;}
+  .actionbar .warn-box{margin:0;flex:1;max-height:64px;overflow:auto;align-self:center;}
+  .actionbar .warn-box:not(.show){display:block;visibility:hidden;border:0;padding:0;background:none;}
+  .actionbar .go-btn{width:auto;flex:0 0 auto;padding:12px 22px;margin:0;}
+  .actionbar .warn-box:not(.show){flex:1;}
+
+  @media (min-width:1151px){
+    .grid>.col:nth-child(2){display:flex;flex-direction:column;}
+    #previewPanel{flex:1;min-height:0;}
+    #canvasHost{flex:1;height:auto;min-height:260px;}
+    .actionbar{flex:0 0 auto;padding-top:10px;}
+  }
+  @media (max-width:1150px){
+    .head-tools{width:100%;} .head-tools .presetrow{flex:1;width:auto;}
+    .actionbar{background:var(--bg);padding-bottom:10px;}
+  }
+  @media (max-width:560px){ .actionbar{flex-wrap:wrap;} .actionbar .go-btn{flex:1;padding:12px 8px;font-size:13px;} }
 </style>
 </head>
 <body>
@@ -333,12 +442,16 @@
     <div class="brand">
       <div class="brand-text">
         <h1>E3<span>-CNC</span></h1>
-        <div class="tag">SVG/DXF → G-CODE &nbsp;/&nbsp; STOCK ENDER 3 + ROTARY TOOL</div>
+        <div class="tag">SVG / DXF to G-code for a stock Ender 3 with a rotary tool</div>
       </div>
     </div>
-    <div class="badge-row">
-      <div class="badge">MARLIN G-CODE</div>
-      <div class="badge">UNITS: MM</div>
+    <div class="head-tools">
+      <div class="presetrow" title="Presets save material, depth, feeds, tabs and safety options. Bed size and home offset are remembered separately.">
+        <select id="presetSel"><option value="">Presets</option></select>
+        <button class="go-btn secondary" id="presetSave">Save</button>
+        <button class="go-btn secondary" id="presetDel">Delete</button>
+      </div>
+      <button type="button" class="icon-btn" id="themeBtn" title="Switch light / dark theme" aria-label="Switch theme"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 010 12z" fill="currentColor"/></svg></button>
     </div>
   </header>
 
@@ -347,18 +460,8 @@
     <!-- ===================== LEFT COLUMN ===================== -->
     <div class="stack col">
 
-      <div class="panel">
-        <div class="step-label"><span class="step-title">Presets</span></div>
-        <div class="presetrow">
-          <select id="presetSel"><option value="">— presets —</option></select>
-          <button class="go-btn secondary" id="presetSave">Save</button>
-          <button class="go-btn secondary" id="presetDel">Delete</button>
-        </div>
-        <div class="helptext">Saves material, depth, feeds, tabs &amp; safety options. Bed size / home offset are already remembered separately.</div>
-      </div>
-
-      <div class="panel">
-        <div class="step-label"><span class="num">1</span><span class="step-title">Load Design</span></div>
+      <div class="panel" id="panelLoad">
+        <div class="step-label"><span class="num">1</span><span class="step-title">Load design</span></div>
         <div class="stack" style="gap:12px;">
           <div class="drop" id="dropZone">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#8b969d" stroke-width="1.5"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
@@ -382,8 +485,8 @@
         </div>
       </div>
 
-      <div class="panel">
-        <div class="step-label"><span class="num">2</span><span class="step-title">Material</span></div>
+      <div class="panel" id="panelMaterial">
+        <div class="step-label"><span class="num">2</span><span class="step-title">Material and bit</span></div>
         <div class="stack" style="gap:12px;">
           <div class="field">
             <label>Material</label>
@@ -397,20 +500,27 @@
             <label class="checkline" style="grid-column:1/-1"><input type="checkbox" id="pRecut">Re-cut mode: go deeper on grooves that are already cut</label>
             <div class="field only-recut" hidden><label>Go deeper by (mm) <span class="hint">extra depth below what's cut now</span></label><input type="number" id="pDeeperBy" value="1" step="0.1" min="0.05"></div>
           </div>
-          <div class="field"><label>Bit diameter (mm)</label><input type="number" id="pBit" value="3.175" step="0.05" min="0.1"></div>
+          <div class="field">
+            <label>Bit <span class="hint">diameter in mm</span></label>
+            <div class="bitrow"><select id="bitSel"></select><input type="number" id="pBit" value="3.175" step="0.05" min="0.1" aria-label="Bit diameter (mm)"></div>
+            <div class="libbtns"><button type="button" class="mini" id="bitSave">Save this bit…</button><button type="button" class="mini" id="bitDel">Delete bit</button></div>
+          </div>
+          <div class="libline"><span id="comboNote"></span><button type="button" class="mini" id="comboSave">Remember feeds for this bit + material</button></div>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="step-label"><span class="num">3</span><span class="step-title">Select Cutouts</span></div>
+      <div class="panel" id="panelShapes">
+        <div class="step-label"><span class="num">3</span><span class="step-title">Shapes to cut</span></div>
         <div id="shapeList"><div class="empty-note">Load a file to see its shapes here.</div></div>
         <div class="helptext">Use ✕ on a shape to remove it from the design — e.g. holes you don't want. Ctrl+Z undoes (Ctrl+Y or Ctrl+Shift+Z redoes) deletes, cut-type changes and moving the design on the bed.</div>
+        <details class="more"><summary>What do the cut types mean?</summary>
         <div class="cut-type-key">
           <div><i style="background:var(--accent)"></i><b>Outline</b> — bit stays outside the line. The part comes out exactly the size you drew. Use for a piece's outer edge.</div>
           <div><i style="background:var(--pocket)"></i><b>Pocket / hole</b> — bit stays inside the line. The opening comes out exactly the size you drew. Use for holes, slots, cutouts.</div>
           <div><i style="background:var(--pocket)"></i><b>Pocket - clear out</b> — like Pocket, but also removes everything inside the line with concentric passes, leaving a flat recess (e.g. a recessed logo). Slower; set Cut depth below the thickness for a recess.</div>
           <div><i style="background:var(--online)"></i><b>On line</b> — bit follows the line's centerline exactly, no compensation. The cut ends up one bit-radius smaller (outside edges) or larger (inside edges) than drawn on each side. Use for scoring/engraving or when you'll clean up the edge later.</div>
         </div>
+        </details>
       </div>
 
     </div>
@@ -419,13 +529,18 @@
     <div class="col">
     <div class="panel" id="previewPanel">
       <div class="preview-toolbar">
-        <div class="step-label" style="margin:0;"><span class="num">4</span><span class="step-title">Position on Bed — drag to place</span></div>
+        <div class="step-label" style="margin:0;"><span class="step-title">Position on bed</span></div>
         <div class="pos-fields">
           <span>X</span><input type="number" id="posX" step="0.5">
           <span>Y</span><input type="number" id="posY" step="0.5">
           <button id="centerBtn">Center</button>
           <button id="resetViewBtn" type="button">Reset View</button>
         </div>
+      </div>
+      <div class="dro">
+        <div class="cell"><div class="lbl">Shapes selected</div><div class="val" id="droShapes">0</div></div>
+        <div class="cell"><div class="lbl">Cut length</div><div class="val" id="droLength">0 mm</div></div>
+        <div class="cell"><div class="lbl" title="Cutting, rapids, dwells and homing, from the generated G-code. Pauses for you (M0) are not counted.">Est. run time</div><div class="val" id="droTime">--:--</div></div>
       </div>
       <div id="canvasHost"><canvas id="previewCanvas"></canvas></div>
       <div class="helptext">Scroll to zoom on the cursor (two-finger scroll pans on a trackpad, pinch zooms). Drag the design to move it. Drag empty space, or right-drag, to pan the view. Double-click to reset the view.</div>
@@ -436,19 +551,41 @@
         <span><i style="background:var(--excluded)"></i>Not cut</span>
         <span><i style="background:#ffffff"></i>Holding tab</span>
       </div>
-      <div class="dro">
-        <div class="cell"><div class="lbl">Shapes selected</div><div class="val" id="droShapes">0</div></div>
-        <div class="cell"><div class="lbl">Cut length</div><div class="val" id="droLength">0 mm</div></div>
-        <div class="cell"><div class="lbl" title="Cutting, rapids, dwells and homing, from the generated G-code. Pauses for you (M0) are not counted.">Est. run time</div><div class="val" id="droTime">--:--</div></div>
-      </div>
     </div>
     </div>
 
     <!-- ===================== RIGHT COLUMN ===================== -->
     <div class="stack col">
 
-      <div class="panel">
-        <div class="step-label"><span class="num">5</span><span class="step-title">Machine Setup</span></div>
+      <details class="panel fold" open>
+        <summary class="step-label"><span class="step-title">Cutting</span></summary>
+        <div class="stack" style="gap:12px;">
+          <div class="row2">
+            <div class="field"><label>Depth per pass (mm)</label><input type="number" id="pDepthPerPass" value="1" step="0.1" min="0.05"></div>
+            <div class="field"><label>Feed rate XY (mm/min)</label><input type="number" id="pFeed" value="500" step="10" min="10"></div>
+            <div class="field"><label>Plunge rate Z (mm/min)</label><input type="number" id="pPlunge" value="150" step="10" min="5"></div>
+            <div class="field"><label>Pocket stepover (% of bit) <span class="hint">max 50</span></label><input type="number" id="pStepover" value="40" step="5" min="10" max="50"></div>
+            <div class="field"><label>Safety overcut (mm) <span class="hint">into spoilboard</span></label><input type="number" id="pOvercut" value="0.1" step="0.05" min="0"></div>
+          </div>
+        </div>
+      </details>
+
+      <details class="panel fold" open>
+        <summary class="step-label"><span class="step-title">Tabs and safety</span></summary>
+        <div class="stack" style="gap:10px;">
+          <label class="checkline"><input type="checkbox" id="pTabs" checked>Leave holding tabs on through-cuts</label>
+          <div class="row2" id="tabParams">
+            <div class="field"><label>Tab width (mm)</label><input type="number" id="pTabWidth" value="3" step="0.5" min="1"></div>
+            <div class="field"><label>Tabs per shape</label><input type="number" id="pTabCount" value="4" step="1" min="2"></div>
+          </div>
+          <label class="checkline"><input type="checkbox" id="pAlignPass" checked>Also air-trace bbox inside main file (M0 pause)</label>
+          <label class="checkline"><input type="checkbox" id="pCornerSlow" checked>Slow down in tight corners</label>
+          <div class="helptext">Cutting an inside corner briefly engages much more of the bit than a straight cut does, which is the usual cause of a stall/burn that keeps happening at the same spot on repeat jobs. This automatically lowers feed rate through sharp inside corners.</div>
+        </div>
+      </details>
+
+      <details class="panel fold">
+        <summary class="step-label"><span class="step-title">Machine</span></summary>
         <div class="stack" style="gap:12px;">
           <div class="row2">
             <div class="field"><label>Bed width (mm)</label><input type="number" id="pBedW" value="220" step="1" min="10"></div>
@@ -462,52 +599,25 @@
             </select>
           </div>
           <div class="row2">
-            <div class="field"><label>Depth per pass (mm)</label><input type="number" id="pDepthPerPass" value="1" step="0.1" min="0.05"></div>
-            <div class="field"><label>Pocket stepover (% of bit) <span class="hint">clear-out only, max 50</span></label><input type="number" id="pStepover" value="40" step="5" min="10" max="50"></div>
-            <div class="field"><label>Safety overcut (mm) <span class="hint">into spoilboard</span></label><input type="number" id="pOvercut" value="0.1" step="0.05" min="0"></div>
-          </div>
-          <div class="row2">
-            <div class="field"><label>Feed rate XY (mm/min)</label><input type="number" id="pFeed" value="500" step="10" min="10"></div>
-            <div class="field"><label>Plunge rate Z (mm/min)</label><input type="number" id="pPlunge" value="150" step="10" min="5"></div>
-          </div>
-          <div class="row2">
-          </div>
-          <div class="row2">
-            <div class="field"><label>Safe Z height (mm) <span class="hint">retract height between moves</span></label><input type="number" id="pSafeZ" value="5" step="0.5" min="1"></div>
+            <div class="field"><label>Safe Z height (mm)</label><input type="number" id="pSafeZ" value="5" step="0.5" min="1"></div>
             <div class="field"><label>Warm-up dwell (sec)</label><input type="number" id="pWarmup" value="2" step="0.5" min="0"></div>
           </div>
           <div class="helptext">Safe Z is how high the bit lifts above the material before any non-cutting (rapid) move. Tall enough to clear clamps/tabs/warped material, short enough to not waste time — 5mm is a reasonable default for flat plate work.</div>
           <div class="row2">
-            <div class="field"><label>Home offset X (mm) <span class="hint">home → bed corner</span></label><input type="number" id="pHomeOffX" value="32" step="0.5"></div>
+            <div class="field"><label>Home offset X (mm)</label><input type="number" id="pHomeOffX" value="32" step="0.5"></div>
             <div class="field"><label>Home offset Y (mm)</label><input type="number" id="pHomeOffY" value="0" step="0.5"></div>
           </div>
           <div class="helptext">Stock Ender 3s can't physically reach the true bed corner, so G28 homes to a point outside the usable bed. Jog from home to your bed's front-left usable corner and read X/Y off your display to get your machine's exact numbers — the 32/0 default is a rough placeholder, not a measurement of your machine.</div>
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="helptext" style="border:none;padding:0;">Home offset &amp; bed size are saved in this browser automatically.</span>
+            <span class="note-small">Home offset and bed size are saved in this browser automatically.</span>
             <span id="savedNote" style="font-family:var(--font-mono);font-size:10.5px;color:var(--led);opacity:0;transition:opacity .3s;">Saved ✓</span>
           </div>
         </div>
-      </div>
+      </details>
 
       <div class="panel">
-        <div class="step-label"><span class="num">6</span><span class="step-title">Safety Options</span></div>
-        <div class="stack" style="gap:10px;">
-          <label class="checkline"><input type="checkbox" id="pTabs" checked>Leave holding tabs on through-cuts</label>
-          <div class="row2" id="tabParams">
-            <div class="field"><label>Tab width (mm)</label><input type="number" id="pTabWidth" value="3" step="0.5" min="1"></div>
-            <div class="field"><label>Tabs per shape</label><input type="number" id="pTabCount" value="4" step="1" min="2"></div>
-          </div>
-          <label class="checkline"><input type="checkbox" id="pAlignPass" checked>Also air-trace bbox inside main file (M0 pause)</label>
-          <label class="checkline"><input type="checkbox" id="pCornerSlow" checked>Slow down in tight corners</label>
-          <div class="helptext">Cutting an inside corner briefly engages much more of the bit than a straight cut does, which is the usual cause of a stall/burn that keeps happening at the same spot on repeat jobs. This automatically lowers feed rate through sharp turns (full feed on straight runs and gentle curves) — leave it on unless you have a specific reason not to.</div>
-        </div>
-      </div>
-
-      <div class="panel">
+        <div class="step-label"><span class="step-title">Output</span></div>
         <div class="material-note" id="dremelReminder" style="margin-bottom:12px;"></div>
-        <button class="go-btn" id="genBtn" disabled>Generate G-code</button>
-        <button class="go-btn secondary" id="frameBtn" disabled>Export Framing File (laser-style check)</button>
-        <div class="warn-box" id="warnBox"></div>
         <div class="gcode-out" id="gcodeOut">
           <textarea id="gcodeText" readonly></textarea>
           <div class="field">
@@ -519,9 +629,16 @@
           </div>
           <button class="dl-btn" id="dlBtn">Save As…</button>
         </div>
+        <div class="note-small" id="outEmpty">Press Generate G-code in the bar below. The file appears here.</div>
       </div>
 
     </div>
+  </div>
+
+  <div class="actionbar">
+    <div class="warn-box" id="warnBox"></div>
+    <button class="go-btn secondary" id="frameBtn" disabled>Export framing file</button>
+    <button class="go-btn" id="genBtn" disabled>Generate G-code</button>
   </div>
 
   <footer><details><summary>Safety notice — runs in your browser, nothing is uploaded. Click to read.</summary>
@@ -8240,6 +8357,86 @@
   updateMaterialDisplays();
 
   /* ---------------------------------------------------------
+     Bit + material library (browser storage). Bits are named diameters; "remembered feeds" are
+     keyed by material + bit diameter and auto-fill when you pick that pair again.
+  --------------------------------------------------------- */
+  const LIB_KEY = 'e3cnc_library_v1';
+  const BUILTIN_BITS = [{name:'1/8″ end mill',dia:3.175},{name:'3 mm end mill',dia:3},{name:'2 mm end mill',dia:2},{name:'1 mm end mill',dia:1},{name:'1/4″ end mill',dia:6.35}];
+  const COMBO_FIELDS = ['pDepthPerPass','pFeed','pPlunge','pStepover'];
+  const readLib = ()=>{ try{ const o=JSON.parse(localStorage.getItem(LIB_KEY)); return {bits:(o&&o.bits)||[], combos:(o&&o.combos)||{}}; }catch(e){ return {bits:[],combos:{}}; } };
+  const writeLib = l=>{ try{ localStorage.setItem(LIB_KEY, JSON.stringify(l)); }catch(e){ alert('Browser storage is blocked — the library can\'t be saved here.'); } };
+  const bitSel = document.getElementById('bitSel'), pBitEl = document.getElementById('pBit');
+  const allBits = ()=>BUILTIN_BITS.concat(readLib().bits.map(b=>({...b,user:true})));
+  function currentBitIndex(){
+    const d = parseFloat(pBitEl.value), bits = allBits();
+    for(let i=bits.length-1;i>=0;i--) if(Math.abs(bits[i].dia-d)<1e-6) return i;   // a saved bit wins over a built-in of the same size
+    return -1;
+  }
+  function fillBits(){
+    const bits = allBits(); bitSel.innerHTML='';
+    bits.forEach((b,i)=>bitSel.add(new Option(b.name+' — '+b.dia+' mm', i)));
+    bitSel.add(new Option('Custom diameter','custom'));
+    const idx = currentBitIndex(); bitSel.value = idx>=0 ? idx : 'custom';
+    document.getElementById('bitDel').disabled = !(idx>=0 && bits[idx].user);
+  }
+  const comboKey = ()=>matSelect.value+'|'+(parseFloat(pBitEl.value)||0);
+  function comboNote(){
+    const el = document.getElementById('comboNote'), btn = document.getElementById('comboSave');
+    btn.disabled = !matSelect.value;
+    if(!matSelect.value){ el.className=''; el.textContent='Pick a material to remember feeds for it.'; return; }
+    const has = !!readLib().combos[comboKey()];
+    el.className = has ? 'ok' : '';
+    el.textContent = has ? '✓ Using your remembered feeds for this bit and material.' : 'Nothing remembered for this bit and material yet. Adjust the feeds, then save them once a cut works.';
+  }
+  function applyCombo(){
+    const c = readLib().combos[comboKey()];
+    if(c) COMBO_FIELDS.forEach(id=>{ if(id in c){ const el=document.getElementById(id); el.value=c[id]; el.dispatchEvent(new Event('input',{bubbles:true})); } });
+    comboNote();
+  }
+  bitSel.addEventListener('change', ()=>{
+    if(bitSel.value==='custom') return;
+    pBitEl.value = allBits()[+bitSel.value].dia;
+    pBitEl.dispatchEvent(new Event('input',{bubbles:true})); pBitEl.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  pBitEl.addEventListener('input', ()=>{ fillBits(); comboNote(); });
+  pBitEl.addEventListener('change', applyCombo);
+  matSelect.addEventListener('change', applyCombo);     // registered after the built-in defaults handler, so remembered feeds win
+  document.getElementById('bitSave').addEventListener('click', ()=>{
+    const d = parseFloat(pBitEl.value); if(!(d>0)) return;
+    const name = (prompt('Name this '+d+' mm bit:', d+' mm ')||'').trim(); if(!name) return;
+    const lib = readLib(); lib.bits = lib.bits.filter(b=>b.name!==name); lib.bits.push({name, dia:d}); writeLib(lib); fillBits();
+  });
+  document.getElementById('bitDel').addEventListener('click', ()=>{
+    const b = allBits()[currentBitIndex()]; if(!b || !b.user || !confirm('Delete bit "'+b.name+'"?')) return;
+    const lib = readLib(); lib.bits = lib.bits.filter(x=>x.name!==b.name); writeLib(lib); fillBits();
+  });
+  document.getElementById('comboSave').addEventListener('click', ()=>{
+    if(!matSelect.value) return;
+    const lib = readLib(), c = {}; COMBO_FIELDS.forEach(id=>c[id]=document.getElementById(id).value);
+    lib.combos[comboKey()] = c; writeLib(lib); comboNote();
+  });
+  fillBits(); comboNote(); setTimeout(()=>updateNextStep(),0);
+
+  /* Next-step hint, theme toggle, collapsible help */
+  function updateNextStep(){
+    const hasFile = state.parts.length>0, hasMat = !!matSelect.value;
+    const next = !hasFile ? 'panelLoad' : !hasMat ? 'panelMaterial' : '';
+    ['panelLoad','panelMaterial','panelShapes'].forEach(id=>document.getElementById(id).classList.toggle('next', id===next));
+  }
+  matSelect.addEventListener('change', ()=>updateNextStep());
+  document.getElementById('themeBtn').addEventListener('click', ()=>{
+    const light = document.documentElement.getAttribute('data-theme')!=='light';
+    if(light) document.documentElement.setAttribute('data-theme','light'); else document.documentElement.removeAttribute('data-theme');
+    try{ localStorage.setItem('e3cnc_theme', light?'light':'dark'); }catch(e){}
+    COLORS.outline = getCSS('--accent'); COLORS.pocket = getCSS('--pocket'); COLORS.clear = COLORS.pocket; COLORS.online = getCSS('--online'); COLORS.excluded = getCSS('--excluded');
+    renderShapeList(); renderCanvas();
+  });
+  document.querySelectorAll('div.helptext:not(#calHelp)').forEach(h=>{
+    const d = document.createElement('details'); d.className='more'; d.innerHTML='<summary>More info</summary>';
+    h.replaceWith(d); d.appendChild(h);
+  });
+
+  /* ---------------------------------------------------------
      State
   --------------------------------------------------------- */
   const state = {
@@ -8937,6 +9134,7 @@
       const row = document.createElement('div');
       row.className='shape-row';
       row.dataset.id = s.id;
+      row.style.borderLeftColor = !s.selected ? COLORS.excluded : (COLORS[s.cutType]||COLORS.excluded);
       const color = !s.selected ? COLORS.excluded : COLORS[s.cutType] || COLORS.excluded;
       const dims = shapeDims(s);
       row.innerHTML = `
@@ -9548,6 +9746,7 @@
     } else {
       warnBox.classList.remove('show');
     }
+    updateNextStep();
     genBtn.disabled = sel.length===0 || outOfBounds;
     frameBtn.disabled = sel.length===0 || outOfBounds;
   }
@@ -9851,6 +10050,8 @@
     if(dry) return gcode;            // estimate only: build the file, touch nothing on the page
     showGcode(gcode);
     document.getElementById('gcodeOut').classList.add('show');
+    const oe=document.getElementById('outEmpty'); if(oe) oe.style.display='none';
+    document.getElementById('gcodeOut').scrollIntoView({block:'nearest',behavior:'smooth'});
 
     const warnBox = document.getElementById('warnBox');
     if(warnings.length){ warnBox.innerHTML = warnings.map(w=>'⚠ '+escapeHtml(w)).join('<br>'); warnBox.classList.add('show'); }
@@ -9927,6 +10128,8 @@
     const gcode = withRapidFeed(lines).join('\n');
     showGcode(gcode);
     document.getElementById('gcodeOut').classList.add('show');
+    const oe=document.getElementById('outEmpty'); if(oe) oe.style.display='none';
+    document.getElementById('gcodeOut').scrollIntoView({block:'nearest',behavior:'smooth'});
     window._lastGcode = gcode;
     window._lastKind = 'framing';
   }
